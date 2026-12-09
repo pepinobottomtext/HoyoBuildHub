@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""
+HoYo Build Hub — Native Linux Desktop Launcher (GTK3 + WebKit2GTK 4.1)
+Avvia automaticamente il backend Node.js leggero, apre l'app in una finestra nativa
+senza browser e chiude pulitamente il server all'uscita.
+"""
+
+import atexit
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+from pathlib import Path
+
+APP_DIR = Path(__file__).resolve().parent
+SERVER_ENTRY = APP_DIR / "server" / "index.js"
+ICON_PATH = APP_DIR / "assets" / "icon.svg"
+LOG_PATH = APP_DIR / "data" / "launcher.log"
+
+
+def pick_port(preferred: int = 3456) -> int:
+    for port in (preferred, 0):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return s.getsockname()[1]
+            except OSError:
+                continue
+    raise RuntimeError("No available local port.")
+
+
+def wait_for_server(url: str, proc: subprocess.Popen, timeout: float = 8.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(f"Node.js server exited unexpectedly (code {proc.returncode}).")
+        try:
+            with urllib.request.urlopen(url, timeout=0.5) as resp:
+                if resp.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.08)
+    raise TimeoutError("Timed out waiting for local HoYo Build Hub server to start.")
+
+
+def start_backend(port: int) -> subprocess.Popen:
+    env = os.environ.copy()
+    env["PORT"] = str(port)
+    node_bin = os.environ.get("NODE_BIN", "node")
+    proc = subprocess.Popen(
+        [node_bin, str(SERVER_ENTRY)],
+        cwd=str(APP_DIR),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+
+    def cleanup() -> None:
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2.5)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+
+    atexit.register(cleanup)
+    signal.signal(signal.SIGTERM, lambda *_: (cleanup(), sys.exit(0)))
+    signal.signal(signal.SIGINT, lambda *_: (cleanup(), sys.exit(0)))
+    return proc
+
+
+def run_gtk_window(url: str, port: int) -> None:
+    import gi
+
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, WebKit2
+
+    GLib.set_prgname("hoyo-build-hub")
+    GLib.set_application_name("HoYo Build Hub")
+
+    win = Gtk.Window(title="HoYo Build Hub")
+    win.set_default_size(1340, 860)
+    win.set_position(Gtk.WindowPosition.CENTER)
+    win.set_wmclass("hoyo-build-hub", "HoYo Build Hub")
+
+    if ICON_PATH.exists():
+        try:
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ICON_PATH), 128, 128, True)
+            win.set_icon(pixbuf)
+        except Exception:
+            pass
+
+    # Prefer dark GTK window chrome
+    settings_gtk = Gtk.Settings.get_default()
+    if settings_gtk is not None:
+        settings_gtk.set_property("gtk-application-prefer-dark-theme", True)
+
+    web_context = WebKit2.WebContext.get_default()
+    web_context.set_cache_model(WebKit2.CacheModel.WEB_BROWSER)
+
+    # Handle file downloads (e.g. JSON backup export) with a native Save dialog
+    def on_download_started(_ctx, download):
+        def on_decide_destination(dl, suggested_filename):
+            dialog = Gtk.FileChooserDialog(
+                title="Save File",
+                parent=win,
+                action=Gtk.FileChooserAction.SAVE,
+            )
+            dialog.add_buttons(
+                Gtk.STOCK_CANCEL,
+                Gtk.ResponseType.CANCEL,
+                Gtk.STOCK_SAVE,
+                Gtk.ResponseType.OK,
+            )
+            dialog.set_do_overwrite_confirmation(True)
+            dialog.set_current_name(suggested_filename or "hoyo-build-hub-backup.json")
+            response = dialog.run()
+            if response == Gtk.ResponseType.OK:
+                dest_path = dialog.get_filename()
+                dl.set_destination(Path(dest_path).as_uri())
+                dialog.destroy()
+                return True
+            dialog.destroy()
+            dl.cancel()
+            return True
+
+        download.connect("decide-destination", on_decide_destination)
+
+    web_context.connect("download-started", on_download_started)
+
+    webview = WebKit2.WebView.new_with_context(web_context)
+    wk_settings = webview.get_settings()
+    wk_settings.set_enable_developer_extras(False)
+    wk_settings.set_enable_smooth_scrolling(True)
+    wk_settings.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
+
+    # Dark background before first paint to avoid white flash
+    rgba = Gdk.RGBA()
+    rgba.parse("#0b0e17")
+    webview.set_background_color(rgba)
+
+    local_prefix = f"http://127.0.0.1:{port}"
+
+    def open_external(uri: str) -> None:
+        try:
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+        except Exception:
+            subprocess.Popen(["xdg-open", uri], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def on_decide_policy(_view, decision, decision_type):
+        if decision_type in (
+            WebKit2.PolicyDecisionType.NAVIGATION_ACTION,
+            WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION,
+        ):
+            nav_action = decision.get_navigation_action()
+            uri = nav_action.get_request().get_uri() or ""
+            if uri and not uri.startswith(local_prefix) and not uri.startswith("blob:"):
+                decision.ignore()
+                open_external(uri)
+                return True
+        return False
+
+    webview.connect("decide-policy", on_decide_policy)
+
+    # Keyboard shortcuts: F5 / Ctrl+R reload, Ctrl+Q quit
+    def on_key_press(_widget, event):
+        ctrl = bool(event.state & Gdk.ModifierType.CONTROL_MASK)
+        if event.keyval == Gdk.KEY_F5 or (ctrl and event.keyval in (Gdk.KEY_r, Gdk.KEY_R)):
+            webview.reload()
+            return True
+        if ctrl and event.keyval in (Gdk.KEY_q, Gdk.KEY_Q):
+            Gtk.main_quit()
+            return True
+        return False
+
+    win.connect("key-press-event", on_key_press)
+    win.connect("destroy", Gtk.main_quit)
+
+    win.add(webview)
+    webview.load_uri(url)
+    win.show_all()
+    Gtk.main()
+
+
+def main() -> int:
+    try:
+        port = pick_port(3456)
+        proc = start_backend(port)
+        url = f"http://127.0.0.1:{port}/"
+        wait_for_server(f"{url}api/bootstrap", proc)
+        run_gtk_window(url, port)
+        return 0
+    except Exception:
+        LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        LOG_PATH.write_text(traceback.format_exc(), encoding="utf-8")
+        raise
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

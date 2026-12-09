@@ -1,0 +1,125 @@
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+}
+
+let mainWindow = null;
+let httpServer = null;
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
+
+function getBundleRoot() {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, 'app.asar.unpacked', 'app-bundle');
+  }
+  return path.join(__dirname, 'app-bundle');
+}
+
+async function startLocalBackend() {
+  const bundleRoot = getBundleRoot();
+  // Set data directory BEFORE importing store.js / index.js so user data lives in %APPDATA%\HoYo Build Hub
+  process.env.HOYO_DATA_DIR = path.join(app.getPath('userData'), 'data');
+  process.env.HOYO_SEED_CACHE = path.join(bundleRoot, 'seed', 'synced-characters.json');
+
+  const serverEntryUrl = pathToFileURL(path.join(bundleRoot, 'server', 'index.js')).href;
+
+  const { startServer } = await import(serverEntryUrl);
+  const started = await startServer(0, '127.0.0.1');
+  httpServer = started.server;
+  return started.url;
+}
+
+function createWindow(appUrl) {
+  Menu.setApplicationMenu(null);
+
+  const win = new BrowserWindow({
+    width: 1360,
+    height: 880,
+    minWidth: 980,
+    minHeight: 680,
+    title: 'HoYo Build Hub',
+    backgroundColor: '#0b0e17',
+    icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  win.once('ready-to-show', () => {
+    win.show();
+  });
+
+  // Open external links (Prydwen.gg, Enka, etc.) in user's default browser
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url && !url.startsWith(appUrl) && !url.startsWith('blob:')) {
+      shell.openExternal(url);
+      return { action: 'deny' };
+    }
+    return { action: 'allow' };
+  });
+
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url && !url.startsWith(appUrl) && !url.startsWith('blob:')) {
+      event.preventDefault();
+      shell.openExternal(url);
+    }
+  });
+
+  // Useful keyboard shortcuts (F5 / Ctrl+R reload, Ctrl+Q quit)
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r')) {
+      event.preventDefault();
+      win.webContents.reload();
+    } else if (input.control && input.key.toLowerCase() === 'q') {
+      event.preventDefault();
+      app.quit();
+    }
+  });
+
+  win.on('closed', () => {
+    mainWindow = null;
+  });
+
+  win.loadURL(appUrl);
+  mainWindow = win;
+}
+
+app.whenReady().then(async () => {
+  try {
+    const appUrl = await startLocalBackend();
+    createWindow(appUrl);
+  } catch (err) {
+    dialog.showErrorBox(
+      'HoYo Build Hub — Startup Error',
+      `Failed to start local backend:\n\n${err?.stack || err?.message || String(err)}`
+    );
+    app.quit();
+  }
+});
+
+app.on('window-all-closed', () => {
+  if (httpServer) {
+    try {
+      httpServer.close();
+    } catch {}
+    httpServer = null;
+  }
+  app.quit();
+});

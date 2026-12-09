@@ -1,0 +1,12 @@
+{
+  "name": "hoyo-build-hub",
+  "version": "1.0.0",
+  "description": "Web app locale leggera per guide build, team, preferiti, importazione UID Enka.Network e ranking B-SSS+ per Honkai: Star Rail, Zenless Zone Zero e Genshin Impact.",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

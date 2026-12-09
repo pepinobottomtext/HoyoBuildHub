@@ -1,0 +1,16 @@
+# Personal user data, local desktop launcher & runtime caches
+data/user-data.json
+data/launcher.log
+data/cache/
+HoYoBuildHub.desktop
+
+# Desktop packaging dependencies & build outputs (upload installers to GitHub Releases)
+desktop-win/node_modules/
+desktop-win/dist/
+desktop-win/app-bundle/
+
+# OS / Python artifacts
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

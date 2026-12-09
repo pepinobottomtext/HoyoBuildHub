@@ -1,0 +1,78 @@
+{
+  "name": "hoyo-build-hub-desktop",
+  "version": "1.0.0",
+  "description": "HoYo Build Hub — Build Guides, Teams, Enka UID Importer & B-to-SSS+ Rating for Genshin Impact, Honkai: Star Rail, and Zenless Zone Zero",
+  "author": "HoYo Build Hub",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-bundle": "node sync-bundle.mjs",
+    "build:win": "node sync-bundle.mjs && electron-builder --win nsis --x64",
+    "build:linux": "node sync-bundle.mjs && electron-builder --linux AppImage --x64",
+    "build:all": "node sync-bundle.mjs && electron-builder --win nsis --linux AppImage --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.hoyobuildhub.app",
+    "productName": "HoYo Build Hub",
+    "copyright": "HoYo Build Hub",
+    "asar": true,
+    "asarUnpack": [
+      "app-bundle/**"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "build/icon.png",
+      "build/icon.ico",
+      "app-bundle/**/*",
+      "!dist/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "HoYo-Build-Hub-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "HoYo Build Hub",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "desktop": {
+        "entry": {
+          "Name": "HoYo Build Hub",
+          "Comment": "Build guides, teams, Enka UID importer & B-to-SSS+ rating for HSR, ZZZ & Genshin Impact",
+          "Categories": "Game;Utility;",
+          "StartupWMClass": "HoYo Build Hub"
+        }
+      },
+      "artifactName": "HoYo-Build-Hub-${version}-x86_64.${ext}"
+    }
+  }
+}

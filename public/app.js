@@ -1,0 +1,2784 @@
+import { GAME_META, evaluateBuild, evaluatePieces, scoreToRank } from '/shared/scoring.js';
+
+const GAME_CARDS_INFO = [
+  {
+    id: 'hsr',
+    tag: 'Turn-Based RPG · Astral Express',
+    desc: 'BiS & F2P Light Cones, Cavern Relics, Planar Ornaments, SPD breakpoints, and MoC / Pure Fiction teams.',
+    accent: '#eab308',
+    glow: 'rgba(234, 179, 8, 0.24)'
+  },
+  {
+    id: 'zzz',
+    tag: 'Action RPG · New Eridu',
+    desc: 'W-Engines, 4pc + 2pc Drive Discs, Anomaly / Impact / DEF / HP / CRIT thresholds, and Bangboo synergies.',
+    accent: '#a3e635',
+    glow: 'rgba(163, 230, 53, 0.22)'
+  },
+  {
+    id: 'genshin',
+    tag: 'Open World · Teyvat',
+    desc: '5★ & 4★ Weapons, Artifact Sets, Energy Recharge, Elemental Mastery, and Spiral Abyss team comps.',
+    accent: '#38bdf8',
+    glow: 'rgba(56, 189, 248, 0.24)'
+  }
+];
+
+const state = {
+  characters: [],
+  equipment: {
+    genshin: { weapons: [], primarySets: [], secondarySets: [] },
+    hsr: { weapons: [], primarySets: [], secondarySets: [] },
+    zzz: { weapons: [], primarySets: [], secondarySets: [] }
+  },
+  userData: { favorites: [], builds: {}, customGuides: {}, lastUid: {} },
+  syncMeta: { updatedAt: null, sources: [], syncedCount: 0 },
+  stats: { cacheFiles: 0, cacheSizeKB: 0, memoryMB: 0 },
+  activeView: 'home',
+  selectedGame: null,
+  catalogFilter: { search: '', rarity: 'all', element: 'all', curatedOnly: false },
+  favFilter: { game: 'all', sort: 'score-desc' },
+  enkaGame: 'genshin',
+  modalCharId: null,
+  modalTab: 'guide',
+  modalBuildIdx: 0,
+  draftBuild: null,
+  piecesEditMode: false,
+  enkaResponse: null
+};
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function esc(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function initials(name) {
+  return String(name || '?')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0] || '')
+    .join('')
+    .toUpperCase();
+}
+
+function proxyImgUrl(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  if (s.startsWith('https://')) {
+    return `/api/img?u=${encodeURIComponent(s)}`;
+  }
+  return s;
+}
+
+function avatarHtml(ch, size = 48) {
+  const mono = esc(initials(ch.name));
+  const style = size !== 48 ? `style="width:${size}px;height:${size}px"` : '';
+  if (ch.icon) {
+    return `
+      <div class="char-avatar rarity-${ch.rarity || 5}" ${style}>
+        <span class="char-avatar-fb">${mono}</span>
+        <img src="${esc(proxyImgUrl(ch.icon))}" alt="${esc(ch.name)}" width="${size}" height="${size}" decoding="async" onload="this.previousElementSibling?.remove()" onerror="this.remove()" />
+      </div>
+    `;
+  }
+  return `<div class="char-avatar rarity-${ch.rarity || 5}" ${style}><span class="char-avatar-fb">${mono}</span></div>`;
+}
+
+function showToast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+async function api(url, options = {}) {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...options
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP Error ${res.status}`);
+  return data;
+}
+
+function switchView(viewName) {
+  state.activeView = viewName;
+  $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
+  $$('#mainNav .nav-btn').forEach((b) => {
+    const isMatch = b.dataset.view === viewName || (viewName === 'catalog' && b.dataset.view === 'home');
+    b.classList.toggle('active', isMatch);
+  });
+}
+
+function openGameCatalog(gameId) {
+  state.selectedGame = gameId;
+  state.catalogFilter = { search: '', rarity: 'all', element: 'all', curatedOnly: false };
+  $('#searchInput').value = '';
+  $('#curatedOnlyBtn').classList.remove('active');
+  $$('#raritySegGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.rarity === 'all'));
+
+  $('#rarity5Btn').textContent = gameId === 'zzz' ? 'S-Rank' : '5★';
+  $('#rarity4Btn').textContent = gameId === 'zzz' ? 'A-Rank' : '4★';
+
+  populateElementDropdown();
+  renderCatalog();
+  switchView('catalog');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+const iconLookups = {
+  genshin: { weapons: new Map(), sets: new Map() },
+  hsr: { weapons: new Map(), sets: new Map() },
+  zzz: { weapons: new Map(), sets: new Map() }
+};
+
+function normIconKey(str) {
+  return String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function buildIconLookups() {
+  for (const game of ['genshin', 'hsr', 'zzz']) {
+    const wMap = new Map();
+    const sMap = new Map();
+    const eq = state.equipment?.[game] || {};
+    for (const w of eq.weapons || []) {
+      if (w?.name) wMap.set(normIconKey(w.name), w);
+    }
+    for (const s of [...(eq.primarySets || []), ...(eq.secondarySets || [])]) {
+      const base = s.baseName || String(s.name || '').replace(/\s*\(\d+pc\)$/i, '').trim();
+      if (base && !sMap.has(normIconKey(base))) sMap.set(normIconKey(base), s);
+      if (s.name && !sMap.has(normIconKey(s.name))) sMap.set(normIconKey(s.name), s);
+    }
+    iconLookups[game] = { weapons: wMap, sets: sMap };
+  }
+}
+
+function findWeaponMeta(game, name) {
+  const m = iconLookups[game]?.weapons;
+  if (!m || !name) return null;
+  const k = normIconKey(name);
+  if (m.has(k)) return m.get(k);
+  for (const [mk, val] of m.entries()) {
+    if (k.length >= 5 && (mk.includes(k) || k.includes(mk))) return val;
+  }
+  return null;
+}
+
+function findSingleSetMeta(game, rawName) {
+  const m = iconLookups[game]?.sets;
+  if (!m || !rawName) return null;
+  const clean = String(rawName)
+    .replace(/\s*\(\d+pc\)/gi, '')
+    .replace(/^Choose\s+2pc\s*\+\s*2pc:\s*/i, '')
+    .trim();
+  const k = normIconKey(clean);
+  if (m.has(k)) return m.get(k);
+  for (const [mk, val] of m.entries()) {
+    if (k.length >= 5 && (mk.includes(k) || k.includes(mk))) return val;
+  }
+  return null;
+}
+
+function renderItemThumbHtml({ icon = '', fallback = '✦', rarity = 0, size = '', alt = '', fallbackIcon = '' }) {
+  const szClass = size ? `item-thumb-${size}` : '';
+  const rarClass = rarity >= 3 ? `rarity-${Math.min(5, rarity)}` : '';
+  if (icon) {
+    const proxied = proxyImgUrl(icon);
+    const proxiedFb = fallbackIcon ? proxyImgUrl(fallbackIcon) : '';
+    const onErr = proxiedFb
+      ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${esc(proxiedFb)}';}else{this.remove();}`
+      : `this.remove();`;
+    return `
+      <span class="item-thumb ${szClass} ${rarClass}" title="${esc(alt)}">
+        <span class="item-thumb-fb">${esc(fallback)}</span>
+        <img src="${esc(proxied)}" alt="${esc(alt)}" decoding="async" onload="this.previousElementSibling?.remove()" onerror="${onErr}" />
+      </span>
+    `;
+  }
+  return `<span class="item-thumb ${szClass} ${rarClass}" title="${esc(alt)}">${esc(fallback)}</span>`;
+}
+
+function renderWeaponThumbHtml(game, name, size = '') {
+  const meta = findWeaponMeta(game, name);
+  return renderItemThumbHtml({
+    icon: meta?.icon || '',
+    fallback: initials(name),
+    rarity: meta?.rarity || 4,
+    size,
+    alt: name
+  });
+}
+
+function renderSetThumbHtml(game, rawName, size = '') {
+  const str = String(rawName || '');
+  // Handle 2pc + 2pc combinations with dual stacked thumbnails
+  if (str.includes('+') && !str.startsWith('Choose ')) {
+    const parts = str.split('+').map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2 && !size) {
+      const m1 = findSingleSetMeta(game, parts[0]);
+      const m2 = findSingleSetMeta(game, parts[1]);
+      if (m1?.icon && m2?.icon) {
+        return `
+          <span class="item-thumb-pair" title="${esc(str)}">
+            ${renderItemThumbHtml({ icon: m1.icon, fallback: initials(parts[0]), rarity: m1.rarity || 5, alt: parts[0] })}
+            ${renderItemThumbHtml({ icon: m2.icon, fallback: initials(parts[1]), rarity: m2.rarity || 5, alt: parts[1] })}
+          </span>
+        `;
+      }
+    }
+  }
+  const firstPart = str.includes('/') ? str.split('/')[0] : str.includes('+') ? str.split('+')[0] : str;
+  const meta = findSingleSetMeta(game, firstPart);
+  return renderItemThumbHtml({
+    icon: meta?.icon || '',
+    fallback: initials(firstPart),
+    rarity: meta?.rarity || 5,
+    size,
+    alt: str
+  });
+}
+
+function renderPieceSlotThumbHtml(game, setName, slotKey, size = 'lg') {
+  const meta = findSingleSetMeta(game, setName);
+  const baseIcon = meta?.icon || '';
+  let slotIcon = baseIcon;
+  let fallbackIcon = baseIcon;
+
+  if (game === 'genshin' && baseIcon) {
+    const giSuffix = { flower: '_4', plume: '_2', sands: '_5', goblet: '_1', circlet: '_3' }[slotKey];
+    if (giSuffix) slotIcon = baseIcon.replace(/_\d+\.png$/, `${giSuffix}.png`);
+  } else if (game === 'hsr' && meta?.id) {
+    const hsrIdx = { head: 0, hands: 1, body: 2, feet: 3, sphere: 0, rope: 1 }[slotKey];
+    if (hsrIdx !== undefined) {
+      slotIcon = `https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/relic/${meta.id}_${hsrIdx}.png`;
+      fallbackIcon = baseIcon;
+    }
+  }
+
+  return renderItemThumbHtml({
+    icon: slotIcon,
+    fallbackIcon: slotIcon !== fallbackIcon ? fallbackIcon : '',
+    fallback: initials(setName || slotKey),
+    rarity: meta?.rarity || 5,
+    size,
+    alt: `${setName} (${slotKey})`
+  });
+}
+
+function getFallbackSkillSvg(label, game) {
+  const s = String(label || '').toLowerCase();
+  const color = game === 'zzz' ? '#bef264' : game === 'hsr' ? '#fde047' : '#7dd3fc';
+  if (s.includes('core')) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 12 12 22 5 12 12 2"/><circle cx="12" cy="12" r="2.5" fill="${color}"/></svg>`;
+  }
+  if (s.includes('burst') || s.includes('ultimate')) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 6.6L21 11l-6.4 2.4L12 20l-2.6-6.6L3 11l6.4-2.4L12 2z"/></svg>`;
+  }
+  if (s.includes('special') || s.includes('skill')) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+  }
+  if (s.includes('chain')) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
+  }
+  if (s.includes('dodge')) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>`;
+  }
+  if (s.includes('assist') || s.includes('talent')) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
+  }
+  // Basic / Normal Attack
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/></svg>`;
+}
+
+function renderSkillIconHtml(ch, skillLabel) {
+  const icons = ch.skillIcons || {};
+  const s = String(skillLabel || '').toLowerCase();
+  let url = '';
+  if (ch.game === 'genshin') {
+    if (s.includes('normal') || s.includes('attack')) url = icons.normal || '';
+    else if (s.includes('burst')) url = icons.burst || '';
+    else if (s.includes('skill')) url = icons.skill || '';
+  } else if (ch.game === 'hsr') {
+    if (s.includes('basic')) url = icons.basic || '';
+    else if (s.includes('ultimate')) url = icons.ultimate || '';
+    else if (s.includes('talent')) url = icons.talent || '';
+    else if (s.includes('memo')) url = icons.memosprite || '';
+    else if (s.includes('elation')) url = icons.elation || '';
+    else if (s.includes('skill')) url = icons.skill || '';
+  }
+
+  if (url) {
+    return `
+      <span class="skill-thumb" title="${esc(skillLabel)}">
+        <span class="item-thumb-fb">${getFallbackSkillSvg(skillLabel, ch.game)}</span>
+        <img src="${esc(proxyImgUrl(url))}" alt="${esc(skillLabel)}" decoding="async" onload="this.previousElementSibling?.remove()" onerror="this.remove()" />
+      </span>
+    `;
+  }
+  return `<span class="skill-thumb" title="${esc(skillLabel)}">${getFallbackSkillSvg(skillLabel, ch.game)}</span>`;
+}
+
+async function bootstrap() {
+  const data = await api('/api/bootstrap');
+  state.characters = data.characters || [];
+  if (data.equipment) state.equipment = data.equipment;
+  buildIconLookups();
+  state.userData = data.userData || state.userData;
+  state.syncMeta = data.syncMeta || state.syncMeta;
+  state.stats = data.stats || state.stats;
+  syncEnkaUidInput();
+  renderAll();
+}
+
+function syncEnkaUidInput() {
+  $('#enkaUid').value = state.userData.lastUid?.[state.enkaGame] || '';
+}
+
+function renderAll() {
+  $('#favCountBadge').textContent = state.userData.favorites.length;
+  renderHome();
+  if (state.selectedGame) {
+    populateElementDropdown();
+    renderCatalog();
+  }
+  renderFavorites();
+  renderSystemStats();
+  if (state.modalCharId) renderModalBody();
+}
+
+// =========================================================================
+// VIEW 1: GAME SELECTOR HOME (3 BIG BUTTONS)
+// =========================================================================
+function renderHome() {
+  const grid = $('#gameHubGrid');
+  grid.innerHTML = GAME_CARDS_INFO.map((info) => {
+    const gm = GAME_META[info.id];
+    const chars = state.characters.filter((c) => c.game === info.id);
+    const curatedCount = chars.filter((c) => c.hasGuide).length;
+    const favCount = chars.filter((c) => state.userData.favorites.includes(c.id)).length;
+    const builtCount = chars.filter((c) => Boolean(state.userData.builds[c.id])).length;
+
+    return `
+      <button type="button" class="game-hub-card" data-open-game="${info.id}" style="--game-accent:${info.accent};--game-glow:${info.glow}">
+        <span class="hub-badge">✦ ${esc(info.tag)}</span>
+        <h3 class="hub-title">${esc(gm.name)}</h3>
+        <p class="hub-desc">${esc(info.desc)}</p>
+
+        <div class="hub-stats">
+          <div>
+            <div class="hub-stat-num">${chars.length}</div>
+            <div class="hub-stat-lbl">Characters</div>
+          </div>
+          <div>
+            <div class="hub-stat-num">${curatedCount}</div>
+            <div class="hub-stat-lbl">Verified Guides</div>
+          </div>
+          <div>
+            <div class="hub-stat-num">${favCount}${builtCount ? ` <span style="font-size:0.78rem;color:var(--muted)">(${builtCount}★)</span>` : ''}</div>
+            <div class="hub-stat-lbl">Favorites</div>
+          </div>
+        </div>
+
+        <div class="hub-cta">
+          <span>Browse all characters</span>
+          <span>→</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  const totalChars = state.characters.length;
+  const totalBuilt = Object.keys(state.userData.builds || {}).length;
+  $('#homeQuickStrip').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Total Roster</div>
+      <div class="kpi-value">${totalChars} Units</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Saved Favorites</div>
+      <div class="kpi-value">${state.userData.favorites.length}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Rated Builds (B → SSS+)</div>
+      <div class="kpi-value">${totalBuilt}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Local Server RAM</div>
+      <div class="kpi-value" style="font-size:1.25rem">${state.stats.memoryMB} MB</div>
+    </div>
+  `;
+}
+
+// =========================================================================
+// VIEW 2: SINGLE-GAME CATALOG VIEW
+// =========================================================================
+function populateElementDropdown() {
+  const gameChars = state.characters.filter((c) => c.game === state.selectedGame);
+  const elements = [...new Set(gameChars.map((c) => c.element).filter(Boolean))].sort();
+
+  if (state.catalogFilter.element !== 'all' && !elements.includes(state.catalogFilter.element)) {
+    state.catalogFilter.element = 'all';
+  }
+
+  $('#elementDropdownLabel').textContent =
+    state.catalogFilter.element === 'all'
+      ? 'Element: All'
+      : `Element: ${state.catalogFilter.element}`;
+
+  const menu = $('#elementDropdownMenu');
+  menu.innerHTML = [
+    `<button type="button" class="dropdown-item ${state.catalogFilter.element === 'all' ? 'active' : ''}" data-el-opt="all"><span>All Elements</span><span class="muted">${gameChars.length}</span></button>`,
+    ...elements.map((el) => {
+      const cnt = gameChars.filter((c) => c.element === el).length;
+      return `<button type="button" class="dropdown-item ${state.catalogFilter.element === el ? 'active' : ''}" data-el-opt="${esc(el)}"><span>${esc(el)}</span><span class="muted">${cnt}</span></button>`;
+    })
+  ].join('');
+}
+
+function renderCatalog() {
+  const gameId = state.selectedGame;
+  if (!gameId) return;
+  const gm = GAME_META[gameId];
+  const { search, rarity, element, curatedOnly } = state.catalogFilter;
+  const q = search.trim().toLowerCase();
+
+  const gameChars = state.characters.filter((c) => c.game === gameId);
+
+  $('#catalogHeader').style.setProperty('--game-accent', gm.accent);
+  $('#catalogHeader').innerHTML = `
+    <div class="catalog-header-left">
+      <button type="button" class="btn btn-secondary btn-sm" id="backToGamesBtn">← Switch Game</button>
+      <div>
+        <h2>${esc(gm.name)}</h2>
+        <div class="muted" style="margin:0;font-size:0.82rem">${gameChars.length} characters in catalog</div>
+      </div>
+    </div>
+    <div class="game-filters" id="quickGameSwitch">
+      <button type="button" class="game-pill game-hsr ${gameId === 'hsr' ? 'active' : ''}" data-open-game="hsr">HSR</button>
+      <button type="button" class="game-pill game-zzz ${gameId === 'zzz' ? 'active' : ''}" data-open-game="zzz">ZZZ</button>
+      <button type="button" class="game-pill game-genshin ${gameId === 'genshin' ? 'active' : ''}" data-open-game="genshin">Genshin</button>
+    </div>
+  `;
+
+  const filtered = gameChars.filter((c) => {
+    if (rarity !== 'all' && String(c.rarity) !== rarity) return false;
+    if (element !== 'all' && c.element !== element) return false;
+    if (curatedOnly && !c.hasGuide) return false;
+    if (q) {
+      const hay = [
+        c.name,
+        c.role,
+        c.element,
+        ...(c.build?.weapons || []).map((w) => w.name),
+        ...(c.build?.sets || []).map((s) => s.name)
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    const aBuilt = state.userData.builds[a.id] ? 0 : 1;
+    const bBuilt = state.userData.builds[b.id] ? 0 : 1;
+    if (aBuilt !== bBuilt) return aBuilt - bBuilt;
+    const aGuide = a.hasGuide ? 0 : 1;
+    const bGuide = b.hasGuide ? 0 : 1;
+    if (aGuide !== bGuide) return aGuide - bGuide;
+    if (b.rarity !== a.rarity) return b.rarity - a.rarity;
+    return a.name.localeCompare(b.name);
+  });
+
+  $('#catalogMeta').innerHTML = `
+    <span>Showing <strong>${filtered.length}</strong> of ${gameChars.length} characters in ${esc(gm.name)}</span>
+    <span>Click any card to view builds, teams, and rate your build from <strong>B to SSS+</strong></span>
+  `;
+
+  const grid = $('#catalogGrid');
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state">No characters match the current filters.</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map((ch) => {
+    const isFav = state.userData.favorites.includes(ch.id);
+    const savedBuild = state.userData.builds[ch.id];
+    const evalRes = savedBuild ? evaluateBuild(ch, savedBuild) : null;
+    const bisWeapon = ch.build?.weapons?.[0]?.name || null;
+    const bisSet = ch.build?.sets?.[0]?.name || null;
+
+    return `
+      <article class="char-card" data-id="${esc(ch.id)}" style="--game-accent:${gm.accent}">
+        <div class="card-top">
+          <div class="char-identity">
+            ${avatarHtml(ch, 48)}
+            <div style="min-width:0">
+              <h3 class="char-title">${esc(ch.name)}</h3>
+              <p class="char-role">${esc(ch.role || '')}</p>
+            </div>
+          </div>
+          <button class="fav-btn ${isFav ? 'active' : ''}" data-fav="${esc(ch.id)}" title="Toggle favorite">
+            ${isFav ? '★' : '☆'}
+          </button>
+        </div>
+
+        <div class="badge-row">
+          <span class="badge badge-rarity-${ch.rarity}">${ch.game === 'zzz' ? (ch.rarity === 5 ? 'S-Rank' : 'A-Rank') : `${ch.rarity}★`}</span>
+          <span class="badge">${esc(ch.element)}</span>
+          ${ch.metaTier ? `<span class="badge badge-tier">${esc(ch.metaTier)}</span>` : ''}
+          ${ch.hasGuide ? `<span class="badge badge-curated">Verified Guide</span>` : `<span class="badge">Roster Only</span>`}
+        </div>
+
+        <div class="card-preview">
+          ${ch.hasGuide
+            ? `<div class="card-preview-line">
+                 ${bisWeapon ? renderWeaponThumbHtml(ch.game, bisWeapon, 'xs') : ''}
+                 <span><strong>${esc(gm.weaponLabel)}:</strong> ${esc(bisWeapon || 'See guide')}</span>
+               </div>
+               <div class="card-preview-line">
+                 ${bisSet ? renderSetThumbHtml(ch.game, bisSet, 'xs') : ''}
+                 <span><strong>Set:</strong> ${esc(bisSet || 'See guide')}</span>
+               </div>`
+            : `<div class="muted" style="margin:0">No verified build synced yet · Open Prydwen.gg or add custom guide</div>`
+          }
+        </div>
+
+        <div class="card-footer">
+          ${evalRes
+            ? `<span class="rank-chip" style="color:${evalRes.rank.color}">${evalRes.rank.grade} · ${evalRes.score}</span>`
+            : `<span class="muted" style="font-size:0.78rem;margin:0">No saved build</span>`
+          }
+          <button class="btn btn-secondary btn-sm" data-open-build="${esc(ch.id)}">
+            ${evalRes ? 'Rate / Edit' : 'Add Build'}
+          </button>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+// =========================================================================
+// VIEW 3: FAVORITES & RANKING
+// =========================================================================
+function renderFavorites() {
+  const favChars = state.userData.favorites
+    .map((id) => state.characters.find((c) => c.id === id))
+    .filter(Boolean);
+
+  const evaluated = favChars.map((ch) => {
+    const b = state.userData.builds[ch.id];
+    return { ch, build: b || null, evalRes: b ? evaluateBuild(ch, b) : null };
+  });
+
+  const builtOnly = evaluated.filter((x) => x.evalRes);
+  const avgScore = builtOnly.length
+    ? Math.round((builtOnly.reduce((s, x) => s + x.evalRes.score, 0) / builtOnly.length) * 10) / 10
+    : 0;
+  const avgRank = builtOnly.length ? scoreToRank(avgScore) : null;
+  const topBuilt = [...builtOnly].sort((a, b) => b.evalRes.score - a.evalRes.score)[0];
+
+  $('#favKpis').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Total Favorites</div>
+      <div class="kpi-value">${favChars.length}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Rated Builds</div>
+      <div class="kpi-value">${builtOnly.length} / ${favChars.length}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Account Average</div>
+      <div class="kpi-value" style="color:${avgRank ? avgRank.color : 'var(--muted)'}">
+        ${avgRank ? `${avgRank.grade} (${avgScore})` : '—'}
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Highest Ranked</div>
+      <div class="kpi-value" style="font-size:1.15rem">
+        ${topBuilt ? `${esc(topBuilt.ch.name)} <span style="color:${topBuilt.evalRes.rank.color}">(${topBuilt.evalRes.rank.grade})</span>` : '—'}
+      </div>
+    </div>
+  `;
+
+  let list = evaluated.filter((x) => state.favFilter.game === 'all' || x.ch.game === state.favFilter.game);
+  if (state.favFilter.sort === 'score-desc') {
+    list.sort((a, b) => (b.evalRes?.score ?? -1) - (a.evalRes?.score ?? -1));
+  } else if (state.favFilter.sort === 'score-asc') {
+    list.sort((a, b) => (a.evalRes?.score ?? 999) - (b.evalRes?.score ?? 999));
+  } else {
+    list.sort((a, b) => a.ch.name.localeCompare(b.ch.name));
+  }
+
+  const container = $('#favoritesList');
+  if (!list.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        No favorites found for this filter.<br/>
+        Pick a game from Home or import your profile via <strong>UID Import (Enka.Network)</strong>!
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(({ ch, build, evalRes }) => {
+    const gm = GAME_META[ch.game];
+    const statPills = evalRes
+      ? evalRes.statComparisons.slice(0, 4).map((sc) => `
+          <div class="mini-stat">
+            <span>${esc(sc.label)}:</span>
+            <strong>${sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
+            <span style="margin-left:3px;font-size:0.72rem">/${sc.ideal}${esc(sc.unit)}</span>
+          </div>
+        `).join('')
+      : `<div class="muted" style="margin:0">No build entered yet — click "Set Up Build" to rate it from B to SSS+.</div>`;
+
+    return `
+      <div class="fav-row" style="--game-accent:${gm.accent}">
+        <div class="char-identity">
+          ${avatarHtml(ch, 46)}
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:1.03rem">${esc(ch.name)}</strong>
+              <span class="badge badge-${ch.game}">${esc(gm.shortName)}</span>
+              <span class="badge">${esc(ch.element)}</span>
+            </div>
+            <div class="muted" style="margin:4px 0 0;font-size:0.82rem">
+              ${build
+                ? `${esc(build.weapon || 'Weapon not set')} · ${esc(build.primarySet || 'Set not set')}`
+                : esc(ch.role || '')
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="fav-summary-stats">${statPills}</div>
+
+        <div style="display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+          ${evalRes
+            ? `<div style="text-align:right">
+                 <div class="rank-chip" style="color:${evalRes.rank.color};font-size:0.95rem">${evalRes.rank.grade} · ${evalRes.score}</div>
+                 <div class="muted" style="font-size:0.72rem;margin:2px 0 0">${esc(evalRes.rank.label)}</div>
+               </div>`
+            : `<span class="badge">Unrated</span>`
+          }
+          <button class="btn btn-primary btn-sm" data-open-build="${esc(ch.id)}">
+            ${evalRes ? 'Edit Build' : 'Set Up Build'}
+          </button>
+          <button class="btn btn-secondary btn-sm" data-open-guide="${esc(ch.id)}">Guide</button>
+          <button class="fav-btn active" data-fav="${esc(ch.id)}" title="Remove from favorites">★</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// =========================================================================
+// CHARACTER MODAL (GUIDE / TEAMS / MY BUILD + LIVE RANKING)
+// =========================================================================
+function openModal(charId, tab = 'guide') {
+  const ch = state.characters.find((c) => c.id === charId);
+  if (!ch) return;
+  state.modalCharId = charId;
+  state.modalTab = tab;
+  state.modalBuildIdx = 0;
+  state.piecesEditMode = false;
+  state.draftBuild = cloneOrEmptyBuild(ch, state.userData.builds[charId]);
+
+  renderModalHeader(ch);
+  updateModalTabButtons();
+  renderModalBody();
+  $('#charModal').classList.remove('hidden');
+}
+
+function getActiveCharVariant(ch) {
+  if (!ch) return ch;
+  const alts = ch.altBuilds || [];
+  if (alts.length > 1 && alts[state.modalBuildIdx]) {
+    const picked = alts[state.modalBuildIdx];
+    return {
+      ...ch,
+      role: `${ch.equipClass ? `${ch.equipClass} · ` : ''}${picked.roleName}`,
+      build: picked.build,
+      activeBuildMeta: picked
+    };
+  }
+  return ch;
+}
+
+function renderRoleSwitcherHtml(ch) {
+  const alts = ch.altBuilds || [];
+  if (alts.length <= 1) return '';
+  return `
+    <div class="role-switcher" id="roleSwitcher">
+      <span class="role-switcher-lbl">Build Role:</span>
+      ${alts.map((ab, idx) => `
+        <button type="button" class="role-pill ${idx === state.modalBuildIdx ? 'active' : ''}" data-build-idx="${idx}">
+          ${esc(ab.roleName)}
+          ${ab.isBest ? `<span class="tier-tag tier-BiS">Best</span>` : ''}
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderNotesBlockHtml(notesArr, title = 'Additional Considerations') {
+  const list = (notesArr || []).filter(Boolean);
+  if (!list.length) return '';
+  if (list.length === 1 && list[0].length < 220) {
+    return `<div class="note-box"><p>${esc(list[0])}</p></div>`;
+  }
+  return `
+    <details class="note-details">
+      <summary>${esc(title)} (${list.length})</summary>
+      <div class="note-box">
+        ${list.map((n) => `<p>• ${esc(n)}</p>`).join('')}
+      </div>
+    </details>
+  `;
+}
+
+function closeModal() {
+  $('#charModal').classList.add('hidden');
+  state.modalCharId = null;
+  state.draftBuild = null;
+  state.piecesEditMode = false;
+}
+
+function cloneOrEmptyBuild(ch, existing) {
+  const gm = GAME_META[ch.game];
+  const mainStats = {};
+  for (const s of gm.slots) mainStats[s.key] = existing?.mainStats?.[s.key] || '';
+  const stats = {};
+  for (const f of gm.statFields) stats[f.key] = existing?.stats?.[f.key] ?? '';
+  return {
+    level: existing?.level ?? (ch.game === 'zzz' ? 60 : ch.game === 'hsr' ? 80 : 90),
+    constellation: existing?.constellation ?? 0,
+    weapon: existing?.weapon || '',
+    refinement: existing?.refinement ?? 1,
+    primarySet: existing?.primarySet || '',
+    secondarySet: existing?.secondarySet || '',
+    mainStats,
+    pieces: Array.isArray(existing?.pieces) ? existing.pieces : [],
+    stats,
+    note: existing?.note || ''
+  };
+}
+
+function getGearTabLabel(game) {
+  if (game === 'hsr') return 'Relics & Substat Roll Map';
+  if (game === 'zzz') return 'Drive Discs & Substat Roll Map';
+  return 'Artifacts & Substat Roll Map';
+}
+
+function renderModalHeader(ch) {
+  const gm = GAME_META[ch.game];
+  const isFav = state.userData.favorites.includes(ch.id);
+  const prydwenUrl = `${gm.prydwenBase}${ch.prydwenSlug || ''}`;
+
+  const piecesTabBtn = $('#piecesTabBtn');
+  if (piecesTabBtn) {
+    const pCount = state.draftBuild?.pieces?.length || state.userData.builds[ch.id]?.pieces?.length || 0;
+    piecesTabBtn.textContent = pCount ? `${getGearTabLabel(ch.game)} (${pCount})` : getGearTabLabel(ch.game);
+  }
+
+  $('#modalHeader').innerHTML = `
+    <div class="char-identity" style="gap:14px">
+      ${avatarHtml(ch, 54)}
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2 style="margin:0;font-size:1.3rem">${esc(ch.name)}</h2>
+          <span class="badge badge-${ch.game}">${esc(gm.name)}</span>
+          <span class="badge">${esc(ch.element)}</span>
+          ${ch.metaTier ? `<span class="badge badge-tier">${esc(ch.metaTier)}</span>` : ''}
+        </div>
+        <div class="muted" style="margin:4px 0 0;font-size:0.84rem">
+          ${esc(ch.role || '')} · Source: ${esc(ch.source || 'Local Catalog')} ·
+          ${ch.guideUrl ? `<a href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Team Guide ↗</a> · ` : ''}
+          <a href="${esc(prydwenUrl)}" target="_blank" rel="noopener">Open on Prydwen.gg ↗</a>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button class="fav-btn ${isFav ? 'active' : ''}" id="modalFavBtn" data-fav="${esc(ch.id)}" title="Favorite">
+        ${isFav ? '★' : '☆'}
+      </button>
+      <button class="btn btn-secondary btn-sm" id="closeModalBtn">Close ✕</button>
+    </div>
+  `;
+
+  $('#closeModalBtn').addEventListener('click', closeModal);
+}
+
+function updateModalTabButtons() {
+  $$('#modalTabs .tab-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === state.modalTab);
+  });
+}
+
+function renderModalBody() {
+  const rawChar = state.characters.find((c) => c.id === state.modalCharId);
+  if (!rawChar) return;
+  const ch = getActiveCharVariant(rawChar);
+  const body = $('#modalBody');
+
+  if (state.modalTab === 'guide') {
+    body.innerHTML = buildGuideTabHtml(ch);
+  } else if (state.modalTab === 'teams') {
+    body.innerHTML = buildTeamsTabHtml(ch);
+  } else if (state.modalTab === 'pieces') {
+    body.innerHTML = buildPiecesTabHtml(ch);
+    wirePiecesEditorEvents(ch);
+  } else {
+    body.innerHTML = buildEvaluatorTabHtml(ch);
+    wireEvaluatorEvents(ch);
+    updateLiveEvaluation(ch);
+  }
+}
+
+const PIECE_SCHEMA = {
+  genshin: {
+    maxLevel: 20,
+    slots: [
+      { key: 'flower', label: 'Flower', fixedMain: { label: 'HP', value: 4780, unit: '' } },
+      { key: 'plume', label: 'Plume', fixedMain: { label: 'ATK', value: 311, unit: '' } },
+      { key: 'sands', label: 'Sands', mains: ['ATK%', 'HP%', 'DEF%', 'Elemental Mastery', 'Energy Recharge%'] },
+      { key: 'goblet', label: 'Goblet', mains: ['Pyro DMG%', 'Hydro DMG%', 'Electro DMG%', 'Cryo DMG%', 'Anemo DMG%', 'Geo DMG%', 'Dendro DMG%', 'Physical DMG%', 'ATK%', 'HP%', 'DEF%', 'Elemental Mastery'] },
+      { key: 'circlet', label: 'Circlet', mains: ['CRIT Rate', 'CRIT DMG', 'ATK%', 'HP%', 'DEF%', 'Elemental Mastery', 'Healing Bonus%'] }
+    ],
+    substats: [
+      { key: 'critRate', label: 'CRIT Rate', unit: '%' },
+      { key: 'critDmg', label: 'CRIT DMG', unit: '%' },
+      { key: 'atkPct', label: 'ATK%', unit: '%' },
+      { key: 'hpPct', label: 'HP%', unit: '%' },
+      { key: 'defPct', label: 'DEF%', unit: '%' },
+      { key: 'er', label: 'Energy Recharge', unit: '%' },
+      { key: 'em', label: 'Elemental Mastery', unit: '' },
+      { key: 'atkFlat', label: 'Flat ATK', unit: '' },
+      { key: 'hpFlat', label: 'Flat HP', unit: '' },
+      { key: 'defFlat', label: 'Flat DEF', unit: '' }
+    ]
+  },
+  hsr: {
+    maxLevel: 15,
+    slots: [
+      { key: 'head', label: 'Head', fixedMain: { label: 'HP', value: 705.6, unit: '' } },
+      { key: 'hands', label: 'Hands', fixedMain: { label: 'ATK', value: 352.8, unit: '' } },
+      { key: 'body', label: 'Body', mains: ['CRIT Rate', 'CRIT DMG', 'ATK%', 'HP%', 'DEF%', 'Effect Hit Rate%', 'Outgoing Healing%'] },
+      { key: 'feet', label: 'Feet', mains: ['SPD', 'ATK%', 'HP%', 'DEF%'] },
+      { key: 'sphere', label: 'Planar Sphere', mains: ['Physical DMG%', 'Fire DMG%', 'Ice DMG%', 'Lightning DMG%', 'Wind DMG%', 'Quantum DMG%', 'Imaginary DMG%', 'ATK%', 'HP%', 'DEF%'] },
+      { key: 'rope', label: 'Link Rope', mains: ['Energy Regen Rate%', 'Break Effect%', 'ATK%', 'HP%', 'DEF%'] }
+    ],
+    substats: [
+      { key: 'critRate', label: 'CRIT Rate', unit: '%' },
+      { key: 'critDmg', label: 'CRIT DMG', unit: '%' },
+      { key: 'spd', label: 'SPD', unit: '' },
+      { key: 'atkPct', label: 'ATK%', unit: '%' },
+      { key: 'hpPct', label: 'HP%', unit: '%' },
+      { key: 'defPct', label: 'DEF%', unit: '%' },
+      { key: 'breakEffect', label: 'Break Effect', unit: '%' },
+      { key: 'effectHitRate', label: 'Effect Hit Rate', unit: '%' },
+      { key: 'effectRes', label: 'Effect RES', unit: '%' },
+      { key: 'atkFlat', label: 'Flat ATK', unit: '' },
+      { key: 'hpFlat', label: 'Flat HP', unit: '' },
+      { key: 'defFlat', label: 'Flat DEF', unit: '' }
+    ]
+  },
+  zzz: {
+    maxLevel: 15,
+    slots: [
+      { key: 'disc1', label: 'Disc 1', fixedMain: { label: 'HP', value: 2200, unit: '' } },
+      { key: 'disc2', label: 'Disc 2', fixedMain: { label: 'ATK', value: 316, unit: '' } },
+      { key: 'disc3', label: 'Disc 3', fixedMain: { label: 'DEF', value: 184, unit: '' } },
+      { key: 'disc4', label: 'Disc 4', mains: ['CRIT Rate%', 'CRIT DMG%', 'Anomaly Proficiency', 'ATK%', 'HP%', 'DEF%'] },
+      { key: 'disc5', label: 'Disc 5', mains: ['Physical DMG%', 'Fire DMG%', 'Ice DMG%', 'Electric DMG%', 'Ether DMG%', 'Wind DMG%', 'PEN Ratio%', 'ATK%', 'HP%', 'DEF%'] },
+      { key: 'disc6', label: 'Disc 6', mains: ['ATK%', 'HP%', 'DEF%', 'Impact%', 'Anomaly Mastery%', 'Energy Regen%'] }
+    ],
+    substats: [
+      { key: 'critRate', label: 'CRIT Rate', unit: '%' },
+      { key: 'critDmg', label: 'CRIT DMG', unit: '%' },
+      { key: 'anomalyProficiency', label: 'Anomaly Proficiency', unit: '' },
+      { key: 'atkPct', label: 'ATK%', unit: '%' },
+      { key: 'hpPct', label: 'HP%', unit: '%' },
+      { key: 'defPct', label: 'DEF%', unit: '%' },
+      { key: 'penFlat', label: 'PEN', unit: '' },
+      { key: 'atkFlat', label: 'Flat ATK', unit: '' },
+      { key: 'hpFlat', label: 'Flat HP', unit: '' },
+      { key: 'defFlat', label: 'Flat DEF', unit: '' }
+    ]
+  }
+};
+
+function createDefaultPieces(ch) {
+  const schema = PIECE_SCHEMA[ch.game] || PIECE_SCHEMA.genshin;
+  const d = state.draftBuild || {};
+  const b = ch.build || {};
+  const cleanSet = (s) => String(s || '').replace(/\s*\(\d+pc\)$/i, '').trim();
+  const defaultPri = cleanSet(d.primarySet || b.sets?.[0]?.name || '');
+  const defaultSec = cleanSet(d.secondarySet || b.secondarySets?.[0]?.name || '') || defaultPri;
+
+  // Pick up to 4 sensible default substats from schema
+  const defaultSubs = schema.substats.slice(0, 4).map((s) => ({
+    key: s.key,
+    label: s.label,
+    value: 0,
+    unit: s.unit,
+    rolls: 1
+  }));
+
+  return schema.slots.map((sl, idx) => {
+    const isSecondarySetSlot =
+      (ch.game === 'hsr' && (sl.key === 'sphere' || sl.key === 'rope')) ||
+      (ch.game === 'zzz' && (sl.key === 'disc5' || sl.key === 'disc6'));
+    const recMain = d.mainStats?.[sl.key] || b.mainStats?.[sl.key]?.[0] || sl.mains?.[0] || '';
+    const mainIsPct = recMain.includes('%') || recMain === 'CRIT Rate' || recMain === 'CRIT DMG';
+    return {
+      slotKey: sl.key,
+      slotLabel: sl.label,
+      order: idx + 1,
+      setName: isSecondarySetSlot ? defaultSec : defaultPri,
+      level: schema.maxLevel,
+      rarity: 5,
+      mainStat: sl.fixedMain
+        ? { ...sl.fixedMain }
+        : { label: recMain, value: 0, unit: mainIsPct ? '%' : '' },
+      substats: defaultSubs.map((x) => ({ ...x }))
+    };
+  });
+}
+
+function renderPiecesKpiHtml(pieceRes, gearWord) {
+  if (!pieceRes) return '';
+  const { summary, upgradePriorities } = pieceRes;
+  const topUpgrade = upgradePriorities[0] || null;
+  return `
+    <div class="pieces-kpi-row">
+      <div class="pieces-kpi">
+        <div class="pieces-kpi-label">Priority Substat Rolls</div>
+        <div class="pieces-kpi-val" style="color:#86efac">${summary.usefulRolls} / ${summary.totalRolls}</div>
+        <div class="pieces-kpi-sub">${summary.usefulPct}% of all rolls hit needed stats</div>
+      </div>
+      ${summary.wantsCrit
+        ? `<div class="pieces-kpi">
+            <div class="pieces-kpi-label">Total Substat CRIT Value</div>
+            <div class="pieces-kpi-val" style="color:#fde047">${summary.totalCv} CV</div>
+            <div class="pieces-kpi-sub">2 × CRIT Rate + CRIT DMG across ${summary.pieceCount} pieces</div>
+          </div>`
+        : `<div class="pieces-kpi">
+            <div class="pieces-kpi-label">Effective Weighted Rolls</div>
+            <div class="pieces-kpi-val" style="color:#7dd3fc">${summary.effectiveRolls}</div>
+            <div class="pieces-kpi-sub">Scored strictly on this role's non-CRIT stats</div>
+          </div>`
+      }
+      <div class="pieces-kpi">
+        <div class="pieces-kpi-label">Average Piece Grade</div>
+        <div class="pieces-kpi-val" style="color:${summary.avgRank.color}">${summary.avgRank.grade} (${summary.avgScore})</div>
+        <div class="pieces-kpi-sub">Across ${summary.pieceCount} equipped ${esc(gearWord.toLowerCase())}</div>
+      </div>
+      <div class="pieces-kpi">
+        <div class="pieces-kpi-label">Biggest Upgrade Slot</div>
+        <div class="pieces-kpi-val" style="color:${topUpgrade ? '#fcd34d' : '#86efac'}">
+          ${topUpgrade ? esc(topUpgrade.slotLabel) : 'All Solid'}
+        </div>
+        <div class="pieces-kpi-sub">
+          ${topUpgrade ? `${topUpgrade.rank.grade} (${topUpgrade.score}) · ${topUpgrade.usefulRolls}/${topUpgrade.totalRolls} priority rolls` : 'No weak piece detected'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function buildPiecesTabHtml(ch) {
+  const gearWord = ch.game === 'hsr' ? 'Relics & Planars' : ch.game === 'zzz' ? 'Drive Discs' : 'Artifacts';
+  const draftPieces = state.draftBuild?.pieces || [];
+  const savedPieces = state.userData.builds[ch.id]?.pieces || [];
+  const activePieces = draftPieces.length ? draftPieces : savedPieces;
+
+  if (!activePieces.length && !state.piecesEditMode) {
+    return `
+      ${renderRoleSwitcherHtml(ch)}
+      <div class="empty-state">
+        <strong>No individual ${esc(gearWord)} recorded for ${esc(ch.name)} yet.</strong><br/>
+        You can enter your equipped pieces and substat rolls manually, or pull them automatically via <strong>UID Import (Enka.Network)</strong>.
+        <div class="btn-row" style="justify-content:center;margin-top:16px">
+          <button type="button" class="btn btn-primary btn-sm" id="initManualPiecesBtn">
+            + Add ${esc(gearWord)} & Rolls Manually
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-goto-enka="${esc(ch.game)}">
+            Open UID Import (${esc(GAME_META[ch.game].shortName)}) →
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  const evalTargetBuild = { ...(state.draftBuild || state.userData.builds[ch.id] || {}), pieces: activePieces };
+  const pieceRes = evaluatePieces(ch, evalTargetBuild);
+
+  // EDIT MODE
+  if (state.piecesEditMode) {
+    const schema = PIECE_SCHEMA[ch.game] || PIECE_SCHEMA.genshin;
+    const eq = state.equipment?.[ch.game] || { primarySets: [], secondarySets: [] };
+    const allSetNames = [
+      ...new Set(
+        [...(eq.primarySets || []), ...(eq.secondarySets || [])]
+          .map((s) => s.baseName || String(s.name || '').replace(/\s*\(\d+pc\)$/i, '').trim())
+          .filter(Boolean)
+      )
+    ];
+
+    const editCardsHtml = activePieces.map((p, pIdx) => {
+      const slotSchema = schema.slots.find((s) => s.key === p.slotKey) || {};
+      const analyzed = pieceRes?.pieces?.[pIdx];
+      const rankChip = analyzed
+        ? `<span class="rank-chip" data-piece-rank="${pIdx}" style="color:${analyzed.rank.color}">${analyzed.rank.grade} · ${analyzed.score}</span>`
+        : '';
+
+      const mainControl = slotSchema.fixedMain
+        ? `<div class="piece-edit-input" style="opacity:0.75">${esc(slotSchema.fixedMain.label)} (Fixed)</div>`
+        : `
+          <div class="piece-picker-wrap">
+            <button type="button" class="piece-picker-btn" data-open-picker="main-${pIdx}">
+              <span>${esc(p.mainStat?.label || 'Select Main Stat')}</span>
+              <span style="opacity:0.6">▾</span>
+            </button>
+            <div class="piece-picker-menu hidden" id="picker-main-${pIdx}">
+              ${(slotSchema.mains || []).map((m) => `
+                <button type="button" class="piece-picker-opt" data-pick-main="${pIdx}" data-val="${esc(m)}">${esc(m)}</button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+      const subRowsHtml = (p.substats || []).map((s, sIdx) => `
+        <div class="piece-sub-edit-row">
+          <div class="piece-picker-wrap">
+            <button type="button" class="piece-picker-btn" data-open-picker="sub-${pIdx}-${sIdx}">
+              <span>${esc(s.label || 'Pick Substat')}</span>
+              <span style="opacity:0.6">▾</span>
+            </button>
+            <div class="piece-picker-menu hidden" id="picker-sub-${pIdx}-${sIdx}">
+              ${schema.substats.map((opt) => `
+                <button type="button" class="piece-picker-opt" data-pick-sub="${pIdx}:${sIdx}" data-key="${esc(opt.key)}" data-label="${esc(opt.label)}" data-unit="${esc(opt.unit)}">${esc(opt.label)}${opt.unit ? ` (${opt.unit})` : ''}</button>
+              `).join('')}
+            </div>
+          </div>
+          <input type="number" step="0.1" class="piece-edit-input" data-sub-val="${pIdx}:${sIdx}" value="${esc(s.value ?? 0)}" placeholder="Val" title="Total substat value${s.unit ? ` (${s.unit})` : ''}" />
+          <div class="roll-stepper" title="Number of rolls (1 = base roll, 2 = +1 upgrade, etc.)">
+            <button type="button" class="roll-step-btn" data-roll-delta="${pIdx}:${sIdx}:-1">−</button>
+            <span class="roll-step-val" data-roll-label="${pIdx}:${sIdx}">${Number(s.rolls || 1)}r</span>
+            <button type="button" class="roll-step-btn" data-roll-delta="${pIdx}:${sIdx}:1">+</button>
+          </div>
+          <button type="button" class="piece-sub-del" data-del-sub="${pIdx}:${sIdx}" title="Remove substat">×</button>
+        </div>
+      `).join('');
+
+      return `
+        <div class="piece-card">
+          <div class="piece-head">
+            <div class="guide-item-lead" style="align-items:center">
+              ${renderPieceSlotThumbHtml(ch.game, p.setName, p.slotKey, 'lg')}
+              <div class="piece-slot-line">
+                <strong>${esc(p.slotLabel)}</strong>
+                <span class="muted" style="font-size:0.74rem">Max +${schema.maxLevel}</span>
+              </div>
+            </div>
+            ${rankChip}
+          </div>
+
+          <div class="piece-edit-top">
+            <input type="text" class="piece-edit-input" list="dl-piece-sets" data-piece-set="${pIdx}" value="${esc(p.setName || '')}" placeholder="Set name..." />
+            <input type="number" min="0" max="${schema.maxLevel}" class="piece-edit-input" data-piece-lv="${pIdx}" value="${esc(p.level ?? schema.maxLevel)}" title="Piece level (+0 to +${schema.maxLevel})" />
+          </div>
+
+          <div class="piece-edit-main">
+            ${mainControl}
+            <input type="number" step="0.1" class="piece-edit-input" data-piece-mainval="${pIdx}" value="${esc(p.mainStat?.value ?? 0)}" placeholder="Main val" title="Main stat value" />
+          </div>
+
+          <div class="piece-sub-edit-list">${subRowsHtml}</div>
+
+          ${(p.substats || []).length < 4
+            ? `<button type="button" class="btn btn-secondary btn-sm" data-add-sub="${pIdx}" style="align-self:flex-start">+ Add Substat</button>`
+            : ''
+          }
+        </div>
+      `;
+    }).join('');
+
+    return `
+      ${renderRoleSwitcherHtml(ch)}
+      <div id="piecesEditorRoot">
+        <div class="pieces-toolbar">
+          <div>
+            <strong>Manual ${esc(gearWord)} & Roll Editor</strong>
+            <div class="muted" style="font-size:0.78rem;margin:2px 0 0">Adjust substats, values, and roll counts (1r = base roll, +1 per upgrade). Metrics update live.</div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary btn-sm" id="savePiecesBtn">Save ${esc(gearWord)} to Build</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="cancelPiecesEditBtn">Cancel</button>
+          </div>
+        </div>
+
+        <div id="livePiecesKpi">${renderPiecesKpiHtml(pieceRes, gearWord)}</div>
+        <datalist id="dl-piece-sets">${allSetNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+        <div class="pieces-grid">${editCardsHtml}</div>
+      </div>
+    `;
+  }
+
+  // OVERVIEW / ANALYTICS MODE
+  const { summary, distribution, pieces, upgradePriorities } = pieceRes;
+  const maxRolls = Math.max(1, ...distribution.map((d) => d.rolls));
+
+  const distRowsHtml = distribution.map((d) => {
+    const barPct = Math.round((d.rolls / maxRolls) * 100);
+    const tagLabel = d.tier === 'priority' ? 'Priority' : d.tier === 'minor' ? 'Minor' : 'Unused';
+    return `
+      <div class="dist-row">
+        <div class="dist-row-head">
+          <span class="dist-row-left">
+            <strong>${esc(d.label)}</strong>
+            <span class="badge sub-tag-${d.tier}">${tagLabel}</span>
+          </span>
+          <span class="dist-row-right">
+            <strong>+${d.totalValue}${esc(d.unit)}</strong>
+            <span class="muted"> · ${d.rolls} roll${d.rolls === 1 ? '' : 's'} (${d.sharePct}%)</span>
+          </span>
+        </div>
+        <div class="dist-bar-track">
+          <div class="dist-bar-fill tier-${d.tier}" style="width:${barPct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const upgradeListHtml = upgradePriorities.length
+    ? `
+      <ul class="suggestion-list" style="margin-top:0">
+        ${upgradePriorities.map((p) => `
+          <li class="suggestion-item prio-${p.mainStatus === 'off' || p.score < 64 ? 'high' : 'medium'}">
+            <strong>${esc(p.slotLabel)} (${p.rank.grade} · ${p.score})</strong> — ${esc(p.advice || `Only ${p.usefulRolls}/${p.totalRolls} priority rolls.`)}
+          </li>
+        `).join('')}
+      </ul>
+    `
+    : `<div class="info-callout" style="margin:0">Every equipped piece meets high endgame substat quality — no weak pieces detected!</div>`;
+
+  const pieceCardsHtml = pieces.map((p) => {
+    const mainBadge =
+      p.mainStatus === 'optimal'
+        ? `<span class="badge main-check-optimal">✓ Optimal</span>`
+        : p.mainStatus === 'valid'
+          ? `<span class="badge main-check-valid">✓ Valid</span>`
+          : p.mainStatus === 'off'
+            ? `<span class="badge main-check-off">✕ Off-stat</span>`
+            : `<span class="badge">Fixed Slot</span>`;
+
+    const subsHtml = (p.substats || []).map((s) => `
+      <li class="piece-sub-row tier-${s.tier}">
+        <span class="piece-sub-left">
+          <span class="sub-dot tier-${s.tier}"></span>
+          <span>${esc(s.label)}</span>
+        </span>
+        <span class="piece-sub-right">
+          <strong>+${s.value}${esc(s.unit)}</strong>
+          <span class="roll-badge" title="${s.rolls} total roll(s)">${s.rolls}r</span>
+        </span>
+      </li>
+    `).join('');
+
+    return `
+      <div class="piece-card ${p.isUpgradeTarget ? 'upgrade-target' : ''}">
+        <div class="piece-head">
+          <div class="guide-item-lead" style="align-items:center">
+            ${renderPieceSlotThumbHtml(ch.game, p.setName, p.slotKey, 'lg')}
+            <div class="piece-head-left">
+              <div class="piece-slot-line">
+                <strong>${esc(p.slotLabel)}</strong>
+                <span class="badge">+${p.level}</span>
+                ${p.isUpgradeTarget ? `<span class="cond-badge">Upgrade Target</span>` : ''}
+              </div>
+              <div class="piece-set-name">${esc(p.setName)}</div>
+            </div>
+          </div>
+          <span class="rank-chip" style="color:${p.rank.color}">${p.rank.grade} · ${p.score}</span>
+        </div>
+
+        <div class="piece-main-row">
+          <span><strong>${esc(p.mainStat?.label || 'Main Stat')}</strong> · ${p.mainStat?.value ?? 0}${esc(p.mainStat?.unit || '')}</span>
+          ${mainBadge}
+        </div>
+
+        <ul class="piece-subs">${subsHtml}</ul>
+
+        <div class="piece-foot">
+          <div class="piece-metrics">
+            <span>Priority Rolls: <strong style="color:#f1f5f9">${p.usefulRolls}/${p.totalRolls}</strong></span>
+            ${summary.wantsCrit ? `<span>CRIT Value: <strong style="color:#fde047">${p.cv} CV</strong></span>` : `<span>Effective: <strong style="color:#f1f5f9">${p.effectiveRolls}</strong></span>`}
+          </div>
+          ${p.advice ? `<div class="piece-advice">${esc(p.advice)}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    ${renderRoleSwitcherHtml(ch)}
+
+    <div class="pieces-toolbar">
+      <div class="muted" style="font-size:0.8rem;margin:0">
+        Inspect substat roll distribution, piece-by-piece grades, and priority upgrade slots.
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="editPiecesBtn">
+        Edit ${esc(gearWord)} & Rolls
+      </button>
+    </div>
+
+    ${renderPiecesKpiHtml(pieceRes, gearWord)}
+
+    <div class="dist-grid-wrap">
+      <div class="dist-panel">
+        <h3>
+          <span>Substat Roll Distribution</span>
+          <span class="muted" style="font-size:0.74rem;font-weight:500;margin:0">${summary.totalRolls} total rolls across ${summary.pieceCount} pieces</span>
+        </h3>
+        <div class="dist-list">${distRowsHtml}</div>
+      </div>
+
+      <div class="dist-panel">
+        <h3><span>Where to Improve First</span></h3>
+        ${upgradeListHtml}
+        <p class="muted" style="font-size:0.75rem;margin:12px 0 0">
+          Rolls are classified strictly using <strong>${esc(ch.name)}</strong>'s active guide role (${esc(ch.activeBuildMeta?.roleName || ch.role || 'Standard')}). Switch roles above to compare roll efficiency for alternate builds.
+        </p>
+      </div>
+    </div>
+
+    <div class="pieces-grid">${pieceCardsHtml}</div>
+  `;
+}
+
+function wirePiecesEditorEvents(ch) {
+  const gearWord = ch.game === 'hsr' ? 'Relics & Planars' : ch.game === 'zzz' ? 'Drive Discs' : 'Artifacts';
+
+  const initBtn = $('#initManualPiecesBtn');
+  if (initBtn) {
+    initBtn.addEventListener('click', () => {
+      state.draftBuild.pieces = createDefaultPieces(ch);
+      state.piecesEditMode = true;
+      renderModalBody();
+    });
+    return;
+  }
+
+  const editBtn = $('#editPiecesBtn');
+  if (editBtn) {
+    editBtn.addEventListener('click', () => {
+      const src = state.draftBuild?.pieces?.length
+        ? state.draftBuild.pieces
+        : state.userData.builds[ch.id]?.pieces || [];
+      state.draftBuild.pieces = src.length ? structuredClone(src) : createDefaultPieces(ch);
+      state.piecesEditMode = true;
+      renderModalBody();
+    });
+    return;
+  }
+
+  if (!state.piecesEditMode) return;
+
+  const refreshLiveMetrics = () => {
+    const pieceRes = evaluatePieces(ch, state.draftBuild);
+    const kpiBox = $('#livePiecesKpi');
+    if (kpiBox && pieceRes) kpiBox.innerHTML = renderPiecesKpiHtml(pieceRes, gearWord);
+    if (pieceRes) {
+      pieceRes.pieces.forEach((p, idx) => {
+        const chip = $(`[data-piece-rank="${idx}"]`);
+        if (chip) {
+          chip.style.color = p.rank.color;
+          chip.textContent = `${p.rank.grade} · ${p.score}`;
+        }
+      });
+    }
+  };
+
+  const body = $('#piecesEditorRoot');
+  if (!body) return;
+
+  // Set name, level, main stat value, substat value live inputs
+  body.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.pieceSet !== undefined) {
+      const p = state.draftBuild.pieces[Number(t.dataset.pieceSet)];
+      if (p) p.setName = t.value;
+    } else if (t.dataset.pieceLv !== undefined) {
+      const p = state.draftBuild.pieces[Number(t.dataset.pieceLv)];
+      if (p) {
+        p.level = Math.max(0, Number(t.value || 0));
+        refreshLiveMetrics();
+      }
+    } else if (t.dataset.pieceMainval !== undefined) {
+      const p = state.draftBuild.pieces[Number(t.dataset.pieceMainval)];
+      if (p && p.mainStat) p.mainStat.value = Number(t.value || 0);
+    } else if (t.dataset.subVal !== undefined) {
+      const [pi, si] = t.dataset.subVal.split(':').map(Number);
+      const sub = state.draftBuild.pieces[pi]?.substats?.[si];
+      if (sub) {
+        sub.value = Number(t.value || 0);
+        refreshLiveMetrics();
+      }
+    }
+  });
+
+  // Custom dark pickers, roll stepper buttons, add/remove substats
+  body.addEventListener('click', (e) => {
+    const openBtn = e.target.closest('[data-open-picker]');
+    if (openBtn) {
+      e.stopPropagation();
+      const targetId = `picker-${openBtn.dataset.openPicker}`;
+      const menu = $(`#${targetId}`);
+      const wasHidden = menu?.classList.contains('hidden');
+      $$('.piece-picker-menu').forEach((m) => m.classList.add('hidden'));
+      if (menu && wasHidden) menu.classList.remove('hidden');
+      return;
+    }
+
+    const pickMain = e.target.closest('[data-pick-main]');
+    if (pickMain) {
+      const pi = Number(pickMain.dataset.pickMain);
+      const val = pickMain.dataset.val;
+      const p = state.draftBuild.pieces[pi];
+      if (p) {
+        const isPct = val.includes('%') || val === 'CRIT Rate' || val === 'CRIT DMG';
+        p.mainStat = { ...(p.mainStat || {}), label: val, unit: isPct ? '%' : '' };
+        if (state.draftBuild.mainStats && p.slotKey in state.draftBuild.mainStats) {
+          state.draftBuild.mainStats[p.slotKey] = val;
+        }
+        renderModalBody();
+      }
+      return;
+    }
+
+    const pickSub = e.target.closest('[data-pick-sub]');
+    if (pickSub) {
+      const [pi, si] = pickSub.dataset.pickSub.split(':').map(Number);
+      const sub = state.draftBuild.pieces[pi]?.substats?.[si];
+      if (sub) {
+        sub.key = pickSub.dataset.key;
+        sub.label = pickSub.dataset.label;
+        sub.unit = pickSub.dataset.unit;
+        renderModalBody();
+      }
+      return;
+    }
+
+    const rollBtn = e.target.closest('[data-roll-delta]');
+    if (rollBtn) {
+      const [pi, si, delta] = rollBtn.dataset.rollDelta.split(':').map(Number);
+      const sub = state.draftBuild.pieces[pi]?.substats?.[si];
+      if (sub) {
+        sub.rolls = Math.max(1, Math.min(6, Number(sub.rolls || 1) + delta));
+        const lbl = $(`[data-roll-label="${pi}:${si}"]`);
+        if (lbl) lbl.textContent = `${sub.rolls}r`;
+        refreshLiveMetrics();
+      }
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-del-sub]');
+    if (delBtn) {
+      const [pi, si] = delBtn.dataset.delSub.split(':').map(Number);
+      const p = state.draftBuild.pieces[pi];
+      if (p && Array.isArray(p.substats)) {
+        p.substats.splice(si, 1);
+        renderModalBody();
+      }
+      return;
+    }
+
+    const addBtn = e.target.closest('[data-add-sub]');
+    if (addBtn) {
+      const pi = Number(addBtn.dataset.addSub);
+      const p = state.draftBuild.pieces[pi];
+      const schema = PIECE_SCHEMA[ch.game] || PIECE_SCHEMA.genshin;
+      if (p && (p.substats || []).length < 4) {
+        const usedKeys = new Set((p.substats || []).map((s) => s.key));
+        const nextOpt = schema.substats.find((o) => !usedKeys.has(o.key)) || schema.substats[0];
+        p.substats.push({ key: nextOpt.key, label: nextOpt.label, value: 0, unit: nextOpt.unit, rolls: 1 });
+        renderModalBody();
+      }
+      return;
+    }
+
+    if (!e.target.closest('.piece-picker-wrap')) {
+      $$('.piece-picker-menu').forEach((m) => m.classList.add('hidden'));
+    }
+  });
+
+  const cancelBtn = $('#cancelPiecesEditBtn');
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', () => {
+      const saved = state.userData.builds[ch.id]?.pieces || [];
+      state.draftBuild.pieces = structuredClone(saved);
+      state.piecesEditMode = false;
+      renderModalBody();
+    });
+  }
+
+  const saveBtn = $('#savePiecesBtn');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', async () => {
+      try {
+        const res = await api('/api/builds', {
+          method: 'POST',
+          body: JSON.stringify({
+            characterId: ch.id,
+            build: state.draftBuild,
+            addToFavorites: true
+          })
+        });
+        state.userData.builds[ch.id] = res.build;
+        state.userData.favorites = res.favorites;
+        state.piecesEditMode = false;
+        renderModalHeader(ch);
+        renderModalBody();
+        renderAll();
+        showToast(`Saved ${ch.name}'s ${gearWord.toLowerCase()} & substat rolls!`);
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      }
+    });
+  }
+}
+
+function buildGuideTabHtml(ch) {
+  const gm = GAME_META[ch.game];
+  const b = ch.build;
+
+  if (!ch.hasGuide || !b) {
+    return `
+      <div class="empty-state">
+        <strong>No verified community build guide is synced for ${esc(ch.name)} yet.</strong><br/>
+        Instead of showing an inaccurate generic template, you can view the live guide on
+        <a href="${esc(gm.prydwenBase + (ch.prydwenSlug || ''))}" target="_blank" rel="noopener">Prydwen.gg ↗</a>
+        or add your own reference guide under <strong>Sync & Manage</strong>.
+      </div>
+    `;
+  }
+
+  const notes = b.notes || {};
+  const overviewList = notes.overview || [];
+  const tipsList = b.tips || [];
+  const overviewHtml = (overviewList.length || tipsList.length)
+    ? `
+      <div class="guide-overview">
+        <h3>
+          <span>Build Overview & Notes</span>
+          ${ch.activeBuildMeta?.lastUpdated ? `<span class="badge">Updated ${esc(ch.activeBuildMeta.lastUpdated)}</span>` : ''}
+        </h3>
+        ${overviewList.slice(0, 2).map((p) => `<p>${esc(p)}</p>`).join('')}
+        ${overviewList.length > 2
+          ? `<details class="note-details"><summary>Show ${overviewList.length - 2} more note(s)</summary><div style="margin-top:8px">${overviewList.slice(2).map((p) => `<p>${esc(p)}</p>`).join('')}</div></details>`
+          : ''
+        }
+        ${tipsList.length
+          ? `<div class="guide-tips">${tipsList.map((t) => `
+              <details class="tip-card">
+                <summary>Mechanic Tip: ${esc(t.title)}</summary>
+                <p>${esc(t.content)}</p>
+              </details>
+            `).join('')}</div>`
+          : ''
+        }
+      </div>
+    `
+    : '';
+
+  const renderGuideEntry = (item, kind = 'weapon') => `
+    <li class="guide-item">
+      <div class="guide-item-lead">
+        ${kind === 'weapon' ? renderWeaponThumbHtml(ch.game, item.name) : renderSetThumbHtml(ch.game, item.name)}
+        <div class="guide-item-text">
+          <strong>${esc(item.name)}</strong>
+          ${item.note ? `<div class="guide-item-note">${esc(item.note)}</div>` : ''}
+        </div>
+      </div>
+      <span class="tier-tag tier-${esc(item.tier || 'Good')}">${esc(item.tier || 'Recommended')}</span>
+    </li>
+  `;
+
+  const weaponsHtml = (b.weapons || []).map((w) => renderGuideEntry(w, 'weapon')).join('');
+  const condWeaponsHtml = (b.conditionalWeapons || []).length
+    ? `
+      <details class="note-details" style="margin-top:10px">
+        <summary>Conditional / Situational ${esc(gm.weaponLabel)}s (${b.conditionalWeapons.length})</summary>
+        <ul class="guide-list" style="margin-top:8px">${b.conditionalWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
+      </details>
+    `
+    : '';
+
+  const setsHtml = (b.sets || []).map((s) => renderGuideEntry(s, 'set')).join('');
+  const condSetsHtml = (b.conditionalSets || []).length
+    ? `
+      <details class="note-details" style="margin-top:10px">
+        <summary>Conditional / Situational Sets (${b.conditionalSets.length})</summary>
+        <ul class="guide-list" style="margin-top:8px">${b.conditionalSets.map((s) => renderGuideEntry(s, 'set')).join('')}</ul>
+      </details>
+    `
+    : '';
+
+  const secondarySetsHtml = (b.secondarySets || []).length ? `
+    <div class="guide-box">
+      <h3>${esc(gm.secondarySetLabel)}</h3>
+      <ul class="guide-list">
+        ${b.secondarySets.map((s) => renderGuideEntry(s, 'set')).join('')}
+      </ul>
+    </div>
+  ` : '';
+
+  const mainStatsHtml = gm.slots.map((slot) => {
+    const detailed = b.mainStatDetails?.[slot.key];
+    if (Array.isArray(detailed) && detailed.length) {
+      const chips = detailed.map((item) => `
+        <span class="chip">
+          ${esc(item.label)}
+          ${item.conditional ? `<span class="cond-badge" style="margin-left:4px">Conditional</span>` : ''}
+        </span>
+      `).join('');
+      const itemNotes = detailed.filter((item) => item.note);
+      return `
+        <div class="slot-card">
+          <div class="slot-card-top">
+            <strong>${esc(slot.label)}</strong>
+            <div class="chip-list">${chips}</div>
+          </div>
+          ${itemNotes.length
+            ? `<div class="slot-notes">${itemNotes.map((it) => `<div class="slot-note-line"><strong>${esc(it.label)}:</strong> ${esc(it.note)}</div>`).join('')}</div>`
+            : ''
+          }
+        </div>
+      `;
+    }
+    return `
+      <div class="guide-item">
+        <strong>${esc(slot.label)}</strong>
+        <div class="chip-list">
+          ${(b.mainStats?.[slot.key] || ['Flexible']).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const targetsHtml = (b.statTargets || []).map((t) => `
+    <div class="guide-item">
+      <div>
+        <strong>${esc(t.label)}</strong>
+        ${t.note ? `<div class="guide-item-note">${esc(t.note)}</div>` : ''}
+      </div>
+      <span class="badge badge-genshin">${t.min}${esc(t.unit || '')} – ${t.ideal}${esc(t.unit || '')}</span>
+    </div>
+  `).join('');
+
+  const substatsHtml = (b.substats || []).map((s, i) => {
+    const isObj = typeof s === 'object' && s !== null;
+    const label = isObj ? s.label : String(s);
+    const note = isObj ? s.note : '';
+    const cond = isObj ? Boolean(s.conditional) : false;
+    return `
+      <li class="substat-row">
+        <div class="substat-row-top">
+          <span><span class="substat-rank">${i + 1}</span><strong>${esc(label)}</strong></span>
+          ${cond ? `<span class="cond-badge">Conditional</span>` : ''}
+        </div>
+        ${note ? `<div class="guide-item-note" style="margin-left:28px">${esc(note)}</div>` : ''}
+      </li>
+    `;
+  }).join('');
+
+  const skillsHtml = (b.skillPriority || []).map((s, i) => {
+    const isObj = typeof s === 'object' && s !== null;
+    const label = isObj ? s.label : String(s);
+    const note = isObj ? s.note : '';
+    const approx = isObj && s.approx;
+    return `
+      <li class="substat-row">
+        <div class="substat-row-top">
+          <span style="gap:8px">
+            <span class="substat-rank" style="margin-right:0">${i + 1}</span>
+            ${renderSkillIconHtml(ch, label)}
+            <strong>${esc(label)}</strong>
+          </span>
+          ${approx ? `<span class="badge" title="Roughly equal priority">≈ Equal</span>` : ''}
+        </div>
+        ${note ? `<div class="guide-item-note" style="margin-left:68px">${esc(note)}</div>` : ''}
+      </li>
+    `;
+  }).join('');
+
+  const showFavCallout =
+    ch.game === 'genshin' &&
+    b.hasFavoniusHint &&
+    !(b.statTargets || []).some((t) => t.key === 'critRate');
+
+  return `
+    ${renderRoleSwitcherHtml(ch)}
+    ${overviewHtml}
+    <div class="guide-grid">
+      <div class="guide-box">
+        <h3>Recommended ${esc(gm.weaponLabel)}s</h3>
+        <ul class="guide-list">${weaponsHtml || '<li class="muted">No data</li>'}</ul>
+        ${condWeaponsHtml}
+        ${renderNotesBlockHtml(notes.weapons, 'Weapon Considerations')}
+      </div>
+
+      <div class="guide-box">
+        <h3>${esc(gm.setLabel)}</h3>
+        <ul class="guide-list">${setsHtml || '<li class="muted">No data</li>'}</ul>
+        ${condSetsHtml}
+        ${renderNotesBlockHtml(notes.artifacts, 'Artifact Set Considerations')}
+      </div>
+
+      ${secondarySetsHtml}
+
+      <div class="guide-box">
+        <h3>Main Stats by Slot</h3>
+        <div class="guide-list">${mainStatsHtml}</div>
+        ${renderNotesBlockHtml(notes.mainStats, 'Main Stat Considerations')}
+      </div>
+
+      <div class="guide-box">
+        <h3>Priority Substats</h3>
+        <ul class="substat-list">${substatsHtml || '<li class="muted">No substat priority listed</li>'}</ul>
+        ${renderNotesBlockHtml(notes.substats, 'Substat Considerations')}
+      </div>
+
+      <div class="guide-box">
+        <h3>Endgame Stat Targets (Build Rating)</h3>
+        <div class="guide-list">${targetsHtml || '<li class="muted">No specific stat threshold required for this role</li>'}</div>
+        ${showFavCallout ? `<div class="fav-callout"><strong>Favonius Note:</strong> CRIT Rate is NOT required by default for this build, but if you equip a Favonius weapon, aim for ~30–40% CRIT Rate to trigger its passive consistently.</div>` : ''}
+      </div>
+
+      <div class="guide-box">
+        <h3>Skill / Talent Priority</h3>
+        <ul class="substat-list">${skillsHtml || '<li class="muted">No data</li>'}</ul>
+        ${renderNotesBlockHtml(notes.talents, 'Talent Notes')}
+      </div>
+    </div>
+  `;
+}
+
+const MEMBER_LINK_ALIASES = {
+  genshin: {
+    kazuha: 'kaedeharakazuha',
+    ayaka: 'kamisatoayaka',
+    ayato: 'kamisatoayato',
+    kokomi: 'sangonomiyakokomi',
+    itto: 'aratakiitto',
+    sara: 'kujousara',
+    heizou: 'shikanoinheizou',
+    mizuki: 'yumemizukimizuki',
+    raiden: 'raidenshogun',
+    kuki: 'kukishinobu',
+    shinobu: 'kukishinobu',
+    yae: 'yaemiko',
+    childe: 'tartaglia'
+  },
+  hsr: {
+    harmonytrailblazer: 'trailblazerharmony',
+    trailblazerharmonystelle: 'trailblazerharmony',
+    trailblazerharmonycaelus: 'trailblazerharmony',
+    remembrancetrailblazer: 'trailblazerremembrance',
+    trailblazerremembrancestelle: 'trailblazerremembrance',
+    trailblazerremembrancecaelus: 'trailblazerremembrance',
+    elationtrailblazer: 'trailblazerelation',
+    trailblazerelationstelle: 'trailblazerelation',
+    trailblazerelationcaelus: 'trailblazerelation',
+    destructiontrailblazer: 'trailblazerdestruction',
+    trailblazerdestructionstelle: 'trailblazerdestruction',
+    trailblazerdestructioncaelus: 'trailblazerdestruction',
+    preservationtrailblazer: 'trailblazerpreservation',
+    trailblazerpreservationstelle: 'trailblazerpreservation',
+    trailblazerpreservationcaelus: 'trailblazerpreservation',
+    march7thhunt: 'march7ththehunt',
+    topaz: 'topaznumby',
+    dhil: 'danhengimbibitorlunae',
+    imbibitorlunae: 'danhengimbibitorlunae'
+  },
+  zzz: {
+    vonlycaon: 'lycaon',
+    nicole: 'nicoledemara',
+    miyabi: 'hoshimimiyabi',
+    yanagi: 'tsukishiroyanagi',
+    caesar: 'caesarking',
+    jane: 'janedoe',
+    ellen: 'ellenjoe',
+    zhu: 'zhuyuan',
+    orphie: 'orphiemagus',
+    s0anby: 'soldier0anby',
+    silveranby: 'soldier0anby'
+  }
+};
+
+function findCharByMemberName(game, memberName) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const raw = norm(memberName);
+  if (!raw) return null;
+  const canonical = MEMBER_LINK_ALIASES[game]?.[raw] || raw;
+  const sameGame = state.characters.filter((c) => c.game === game);
+  return sameGame.find((c) => norm(c.name) === canonical) || null;
+}
+
+function buildTeamsTabHtml(ch) {
+  const teams = ch.teams || [];
+  const gm = GAME_META[ch.game];
+  if (!teams.length) {
+    return `
+      <div class="empty-state">
+        No teams configured yet for <strong>${esc(ch.name)}</strong>.<br/>
+        You can add one under <strong>Sync & Manage</strong> or check live comps on
+        <a href="${esc(gm.prydwenBase + (ch.prydwenSlug || ''))}" target="_blank" rel="noopener">Prydwen.gg ↗</a>.
+      </div>
+    `;
+  }
+
+  return `
+    <div class="team-grid">
+      ${teams.map((t) => {
+        const tagClass = t.type === 'F2P' ? 'F2P' : t.type === 'Archetype' ? 'Great' : 'BiS';
+        return `
+        <div class="team-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <h3 style="margin:0">${esc(t.name)}</h3>
+            <span class="tier-tag tier-${tagClass}">${esc(t.type || 'Team')}</span>
+          </div>
+          <div class="team-members">
+            ${(t.members || []).map((m) => {
+              const linked = findCharByMemberName(ch.game, m);
+              if (linked && linked.id !== ch.id) {
+                return `<button type="button" class="member-pill" data-jump-char="${esc(linked.id)}" title="Open ${esc(linked.name)} build guide" style="cursor:pointer">${esc(m)} ↗</button>`;
+              }
+              return `<span class="member-pill">${esc(m)}</span>`;
+            }).join('')}
+          </div>
+          <p class="muted" style="margin:0">${esc(t.note || '')}</p>
+        </div>
+      `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function getEquipmentChoicesForChar(ch) {
+  const eq = state.equipment?.[ch.game] || { weapons: [], primarySets: [], secondarySets: [] };
+  const charClass = (ch.equipClass || String(ch.role || '').split('·')[0] || '').trim().toLowerCase();
+  const b = ch.build || {};
+
+  // 1. Weapons: Recommended first, then Conditional, then ALL equippable weapons for this character's class
+  const recWeapons = (b.weapons || []).map((w) => ({
+    name: w.name,
+    group: 'Recommended',
+    badge: w.tier || 'Rec',
+    meta: ''
+  }));
+  const recWepNames = new Set(recWeapons.map((w) => w.name.toLowerCase()));
+  const condWeapons = (b.conditionalWeapons || [])
+    .filter((w) => !recWepNames.has(w.name.toLowerCase()))
+    .map((w) => {
+      recWepNames.add(w.name.toLowerCase());
+      return { name: w.name, group: 'Conditional Options', badge: 'Cond', meta: '' };
+    });
+
+  const allWeps = eq.weapons || [];
+  const sameClass = [];
+  const otherClass = [];
+  for (const w of allWeps) {
+    if (recWepNames.has(w.name.toLowerCase())) continue;
+    const wClass = String(w.equipClass || '').toLowerCase();
+    const rLabel = ch.game === 'zzz' ? (w.rarity === 5 ? 'S' : w.rarity === 4 ? 'A' : 'B') : `${w.rarity}★`;
+    const entry = { name: w.name, meta: `${rLabel}${w.equipClass ? ` · ${w.equipClass}` : ''}` };
+    if (!charClass || !wClass || wClass === charClass) {
+      sameClass.push({ ...entry, group: ch.equipClass ? `All ${ch.equipClass} Options` : 'All Equippable' });
+    } else if (ch.game === 'zzz') {
+      // ZZZ allows off-specialty W-Engines as stat-sticks
+      otherClass.push({ ...entry, group: 'Other Specialties (Stat-Stick)' });
+    }
+  }
+  const weapons = [...recWeapons, ...condWeapons, ...sameClass, ...otherClass];
+
+  // 2. Primary Sets: Recommended first, then Conditional, then ALL sets in the game
+  const recPrimary = (b.sets || []).map((s) => ({
+    name: s.name,
+    group: 'Recommended',
+    badge: s.tier || 'Rec',
+    meta: ''
+  }));
+  const recPriNames = new Set(recPrimary.map((s) => s.name.toLowerCase()));
+  const condPrimary = (b.conditionalSets || [])
+    .filter((s) => !recPriNames.has(s.name.toLowerCase()))
+    .map((s) => {
+      recPriNames.add(s.name.toLowerCase());
+      return { name: s.name, group: 'Conditional Options', badge: 'Cond', meta: '' };
+    });
+  const allPrimary = (eq.primarySets || [])
+    .filter((s) => !recPriNames.has(s.name.toLowerCase()))
+    .map((s) => ({ name: s.name, group: 'All Game Sets', meta: '' }));
+  const primarySets = [...recPrimary, ...condPrimary, ...allPrimary];
+
+  // 3. Secondary Sets: Recommended first, then ALL secondary / planar / 2pc sets in the game
+  const recSecondary = (b.secondarySets || []).map((s) => ({
+    name: s.name,
+    group: 'Recommended',
+    badge: s.tier || 'Rec',
+    meta: ''
+  }));
+  const recSecNames = new Set(recSecondary.map((s) => s.name.toLowerCase()));
+  const allSecondary = (eq.secondarySets || [])
+    .filter((s) => !recSecNames.has(s.name.toLowerCase()))
+    .map((s) => ({ name: s.name, group: 'All Game Sets', meta: '' }));
+  const secondarySets = [...recSecondary, ...allSecondary];
+
+  return { weapons, primarySets, secondarySets };
+}
+
+function attachComboPicker(inputId, menuId, options, onSelect, thumbFn = null) {
+  const input = $(`#${inputId}`);
+  const menu = $(`#${menuId}`);
+  if (!input || !menu) return;
+
+  const renderMenu = (filterText = '') => {
+    const q = filterText.trim().toLowerCase();
+    const matches = q
+      ? options.filter((o) => o.name.toLowerCase().includes(q) || (o.meta || '').toLowerCase().includes(q))
+      : options;
+
+    if (!matches.length) {
+      menu.innerHTML = `<div class="combo-section">No match — press Enter or keep typing for custom entry</div>`;
+      return;
+    }
+
+    let html = '';
+    let lastGroup = null;
+    for (const opt of matches.slice(0, 120)) {
+      if (opt.group !== lastGroup) {
+        html += `<div class="combo-section">${esc(opt.group)}</div>`;
+        lastGroup = opt.group;
+      }
+      html += `
+        <button type="button" class="combo-opt" data-val="${esc(opt.name)}">
+          <span class="combo-opt-lead">
+            ${thumbFn ? thumbFn(opt.name) : ''}
+            <span>${esc(opt.name)}</span>
+          </span>
+          <span class="combo-opt-meta">
+            ${opt.badge ? `<span class="tier-tag tier-${esc(opt.badge)}">${esc(opt.badge)}</span>` : ''}
+            ${opt.meta ? `<span>${esc(opt.meta)}</span>` : ''}
+          </span>
+        </button>
+      `;
+    }
+    menu.innerHTML = html;
+  };
+
+  input.addEventListener('focus', () => {
+    $$('.combo-menu').forEach((m) => m.classList.add('hidden'));
+    renderMenu('');
+    menu.classList.remove('hidden');
+  });
+
+  input.addEventListener('input', () => {
+    renderMenu(input.value);
+    menu.classList.remove('hidden');
+  });
+
+  menu.addEventListener('mousedown', (e) => {
+    const btn = e.target.closest('.combo-opt');
+    if (!btn) return;
+    e.preventDefault();
+    input.value = btn.dataset.val;
+    menu.classList.add('hidden');
+    onSelect(btn.dataset.val);
+  });
+}
+
+function buildEvaluatorTabHtml(ch) {
+  const gm = GAME_META[ch.game];
+  const d = state.draftBuild;
+  const b = ch.build || {};
+  const choices = getEquipmentChoicesForChar(ch);
+
+  const slotInputs = gm.slots.map((slot) => {
+    const rec = b.mainStats?.[slot.key] || [];
+    const dlId = `dl-slot-${slot.key}`;
+    return `
+      <div class="form-group">
+        <label>${esc(slot.label)} <span class="muted" style="font-size:0.72rem">(${esc(rec[0] || 'flexible')})</span></label>
+        <input type="text" data-mainstat="${slot.key}" list="${dlId}" value="${esc(d.mainStats[slot.key] || '')}" placeholder="e.g. ${esc(rec[0] || 'ATK%')}" />
+        <datalist id="${dlId}">${rec.map((r) => `<option value="${esc(r)}">`).join('')}</datalist>
+      </div>
+    `;
+  }).join('');
+
+  const targetKeys = new Set((b.statTargets || []).map((t) => t.key));
+  const orderedFields = [
+    ...gm.statFields.filter((f) => targetKeys.has(f.key)),
+    ...gm.statFields.filter((f) => !targetKeys.has(f.key))
+  ];
+  const statInputs = orderedFields.map((f) => {
+    const target = (b.statTargets || []).find((t) => t.key === f.key);
+    const highlight = targetKeys.has(f.key);
+    return `
+      <div class="form-group ${highlight ? 'stat-field-scored' : 'stat-field-optional'}">
+        <label style="${highlight ? 'color:#fde047' : ''}">
+          ${esc(f.label)} ${f.unit ? `(${esc(f.unit)})` : ''}
+          ${target ? `<span class="muted" style="font-size:0.7rem">· target ${target.ideal}</span>` : `<span class="muted" style="font-size:0.68rem">· optional</span>`}
+        </label>
+        <input type="number" step="0.1" data-stat="${f.key}" value="${esc(d.stats[f.key] ?? '')}" placeholder="${target ? target.ideal : '—'}" />
+      </div>
+    `;
+  }).join('');
+
+  return `
+    ${renderRoleSwitcherHtml(ch)}
+    <div class="evaluator-layout">
+      <div class="stack-form" id="buildEditorForm">
+        <div class="ocr-box">
+          <div class="ocr-box-head">
+            <span class="ocr-title">Auto-Read Stats from Screen (Local OCR)</span>
+            <span class="muted" style="font-size:0.74rem;margin:0">Capture the Stats panel or press Ctrl+V</span>
+          </div>
+          <div class="ocr-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="ocrRegionBtn">Select Screen Area</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="ocrFullBtn">Full Screen</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="ocrClipBtn">Read Clipboard</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+              Upload Screenshot
+              <input type="file" id="ocrFileInput" accept="image/*" hidden />
+            </label>
+          </div>
+          <div id="ocrFeedback" class="ocr-feedback"></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>Level</label>
+            <input type="number" id="edLevel" value="${esc(d.level)}" min="1" max="90" />
+          </div>
+          <div class="form-group">
+            <label>${esc(gm.constellationLabel)}</label>
+            <input type="number" id="edConstellation" value="${esc(d.constellation)}" min="0" max="6" />
+          </div>
+          <div class="form-group">
+            <label>${esc(gm.refinementLabel)}</label>
+            <input type="number" id="edRefinement" value="${esc(d.refinement)}" min="1" max="5" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Equipped ${esc(gm.weaponLabel)} <span class="muted" style="font-size:0.72rem">(${choices.weapons.length} equippable options)</span></label>
+          <div class="combo-wrap">
+            <input type="text" id="edWeapon" autocomplete="off" value="${esc(d.weapon)}" placeholder="Click to browse all or type to search..." />
+            <span class="combo-caret">▾</span>
+            <div class="combo-menu hidden" id="edWeaponMenu"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>${esc(gm.setLabel)} <span class="muted" style="font-size:0.72rem">(${choices.primarySets.length} sets)</span></label>
+            <div class="combo-wrap">
+              <input type="text" id="edPrimarySet" autocomplete="off" value="${esc(d.primarySet)}" placeholder="Click or search any set..." />
+              <span class="combo-caret">▾</span>
+              <div class="combo-menu hidden" id="edPrimarySetMenu"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>${esc(gm.secondarySetLabel)} <span class="muted" style="font-size:0.72rem">(${choices.secondarySets.length} sets)</span></label>
+            <div class="combo-wrap">
+              <input type="text" id="edSecondarySet" autocomplete="off" value="${esc(d.secondarySet)}" placeholder="Click or search any set..." />
+              <span class="combo-caret">▾</span>
+              <div class="combo-menu hidden" id="edSecondarySetMenu"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="muted" style="font-size:0.78rem;margin-bottom:6px;font-weight:700">MAIN STATS BY SLOT</div>
+          <div class="${gm.slots.length === 3 ? 'grid-3' : 'grid-2'}">${slotInputs}</div>
+        </div>
+
+        <div>
+          <div class="muted" style="font-size:0.78rem;margin-bottom:6px;font-weight:700">
+            FINAL CHARACTER STATS <span style="color:#fde047">(highlighted stats are scored for rank)</span>
+          </div>
+          <div class="grid-3">${statInputs}</div>
+        </div>
+
+        <div class="btn-row" style="margin-top:6px">
+          <button type="button" class="btn btn-primary" id="saveBuildBtn">Save Build to Favorites</button>
+          <button type="button" class="btn btn-secondary" id="fillBisDemoBtn">Simulate BiS Build</button>
+          ${state.userData.builds[ch.id]
+            ? `<button type="button" class="btn btn-danger" id="deleteBuildBtn">Delete Build</button>`
+            : ''
+          }
+        </div>
+      </div>
+
+      <div class="rank-panel" id="liveRankPanel"></div>
+    </div>
+  `;
+}
+
+function wireEvaluatorEvents(ch) {
+  const syncDraft = () => {
+    const d = state.draftBuild;
+    d.level = Number($('#edLevel').value || 0);
+    d.constellation = Number($('#edConstellation').value || 0);
+    d.refinement = Number($('#edRefinement').value || 1);
+    d.weapon = $('#edWeapon').value;
+    d.primarySet = $('#edPrimarySet').value;
+    d.secondarySet = $('#edSecondarySet').value;
+    $$('#buildEditorForm [data-mainstat]').forEach((inp) => {
+      d.mainStats[inp.dataset.mainstat] = inp.value;
+    });
+    $$('#buildEditorForm [data-stat]').forEach((inp) => {
+      d.stats[inp.dataset.stat] = inp.value === '' ? '' : Number(inp.value);
+    });
+    updateLiveEvaluation(ch);
+  };
+
+  $('#buildEditorForm').addEventListener('input', syncDraft);
+
+  const choices = getEquipmentChoicesForChar(ch);
+  attachComboPicker('edWeapon', 'edWeaponMenu', choices.weapons, (val) => {
+    state.draftBuild.weapon = val;
+    updateLiveEvaluation(ch);
+  }, (name) => renderWeaponThumbHtml(ch.game, name, 'sm'));
+  attachComboPicker('edPrimarySet', 'edPrimarySetMenu', choices.primarySets, (val) => {
+    state.draftBuild.primarySet = val;
+    updateLiveEvaluation(ch);
+  }, (name) => renderSetThumbHtml(ch.game, name, 'sm'));
+  attachComboPicker('edSecondarySet', 'edSecondarySetMenu', choices.secondarySets, (val) => {
+    state.draftBuild.secondarySet = val;
+    updateLiveEvaluation(ch);
+  }, (name) => renderSetThumbHtml(ch.game, name, 'sm'));
+
+  const applyOcrResult = (res) => {
+    const fb = $('#ocrFeedback');
+    const detected = res.stats || {};
+    const keys = Object.keys(detected);
+    if (res.level && Number.isFinite(res.level)) {
+      state.draftBuild.level = res.level;
+      const lvInp = $('#edLevel');
+      if (lvInp) lvInp.value = res.level;
+    }
+    for (const [k, v] of Object.entries(detected)) {
+      state.draftBuild.stats[k] = v;
+      const inp = $(`#buildEditorForm [data-stat="${k}"]`);
+      if (inp) inp.value = v;
+    }
+    updateLiveEvaluation(ch);
+
+    const gm = GAME_META[ch.game];
+    const labelMap = Object.fromEntries(gm.statFields.map((f) => [f.key, `${f.label}${f.unit ? ` (${f.unit})` : ''}`]));
+
+    if (keys.length) {
+      const chips = keys.map((k) => `<span class="badge badge-curated">${esc(labelMap[k] || k)}: ${esc(detected[k])}</span>`).join(' ');
+      fb.innerHTML = `
+        <div><strong>Detected ${keys.length} stats${res.level ? ` + Lv.${res.level}` : ''}:</strong></div>
+        <div class="badge-row" style="margin-top:6px">${chips}</div>
+        ${res.rawLines?.length ? `<details><summary style="cursor:pointer;color:var(--muted)">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
+      `;
+      showToast(`OCR complete: ${keys.length} stats filled!`);
+    } else {
+      fb.innerHTML = `
+        <div class="suggestion-item prio-medium">
+          No stats detected in the image. Try cropping tighter around the Stats panel with readable labels and values.
+        </div>
+        ${res.rawLines?.length ? `<details><summary style="cursor:pointer;color:var(--muted)">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
+      `;
+    }
+  };
+
+  const runCapture = async (mode, btnEl, busyLabel) => {
+    const fb = $('#ocrFeedback');
+    const orig = btnEl.textContent;
+    btnEl.disabled = true;
+    btnEl.textContent = busyLabel;
+    fb.innerHTML = `<span class="muted">${mode === 'region' ? 'Drag to select the character Stats area on screen...' : 'Running local OCR...'}</span>`;
+    try {
+      const res = await api('/api/ocr/capture', {
+        method: 'POST',
+        body: JSON.stringify({ game: ch.game, mode })
+      });
+      applyOcrResult(res);
+    } catch (err) {
+      fb.innerHTML = `<div class="suggestion-item prio-high">${esc(err.message)}</div>`;
+    } finally {
+      btnEl.disabled = false;
+      btnEl.textContent = orig;
+    }
+  };
+
+  const runImageBlob = async (fileOrBlob) => {
+    const fb = $('#ocrFeedback');
+    fb.innerHTML = `<span class="muted">Reading stats from screenshot...</span>`;
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.readAsDataURL(fileOrBlob);
+      });
+      const res = await api('/api/ocr/image', {
+        method: 'POST',
+        body: JSON.stringify({ game: ch.game, imageBase64: dataUrl })
+      });
+      applyOcrResult(res);
+    } catch (err) {
+      fb.innerHTML = `<div class="suggestion-item prio-high">${esc(err.message)}</div>`;
+    }
+  };
+
+  $('#ocrRegionBtn').addEventListener('click', (e) => runCapture('region', e.currentTarget, 'Selecting...'));
+  $('#ocrFullBtn').addEventListener('click', (e) => runCapture('fullscreen', e.currentTarget, 'Capturing...'));
+  $('#ocrClipBtn').addEventListener('click', (e) => runCapture('clipboard', e.currentTarget, 'Reading...'));
+  $('#ocrFileInput').addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (f) runImageBlob(f);
+    e.target.value = '';
+  });
+  state._activeOcrImageHandler = runImageBlob;
+
+  $('#fillBisDemoBtn').addEventListener('click', () => {
+    const b = ch.build || {};
+    const gm = GAME_META[ch.game];
+    state.draftBuild.weapon = b.weapons?.[0]?.name || '';
+    state.draftBuild.primarySet = b.sets?.[0]?.name || '';
+    state.draftBuild.secondarySet = b.secondarySets?.[0]?.name || '';
+    for (const s of gm.slots) {
+      state.draftBuild.mainStats[s.key] = b.mainStats?.[s.key]?.[0] || '';
+    }
+    for (const t of b.statTargets || []) {
+      state.draftBuild.stats[t.key] = t.ideal;
+    }
+    renderModalBody();
+    showToast('BiS reference build filled (not saved yet)');
+  });
+
+  $('#saveBuildBtn').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/builds', {
+        method: 'POST',
+        body: JSON.stringify({
+          characterId: ch.id,
+          build: state.draftBuild,
+          addToFavorites: true
+        })
+      });
+      state.userData.builds[ch.id] = res.build;
+      state.userData.favorites = res.favorites;
+      renderModalHeader(ch);
+      renderAll();
+      showToast(`Saved ${ch.name}'s build! Rank: ${res.evaluation.rank.grade} (${res.evaluation.score})`);
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+    }
+  });
+
+  const delBtn = $('#deleteBuildBtn');
+  if (delBtn) {
+    delBtn.addEventListener('click', async () => {
+      try {
+        await api(`/api/builds/${encodeURIComponent(ch.id)}`, { method: 'DELETE' });
+        delete state.userData.builds[ch.id];
+        state.draftBuild = cloneOrEmptyBuild(ch, null);
+        renderAll();
+        showToast(`Deleted ${ch.name}'s build.`);
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      }
+    });
+  }
+}
+
+function updateLiveEvaluation(ch) {
+  const panel = $('#liveRankPanel');
+  if (!panel) return;
+  const ev = evaluateBuild(ch, state.draftBuild);
+  const pillars = [ev.breakdown.weapon, ev.breakdown.sets, ev.breakdown.mainStats, ev.breakdown.stats];
+
+  panel.innerHTML = `
+    <div class="rank-hero">
+      <div>
+        <div class="muted" style="font-size:0.75rem;text-transform:uppercase;margin:0">Live Build Rating</div>
+        <div class="rank-mega" style="color:${ev.rank.color}">${ev.rank.grade}</div>
+        <div style="font-size:0.86rem;font-weight:600;color:#e2e8f0">${esc(ev.rank.label)}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:2rem;font-weight:800">${ev.score}<span class="muted" style="font-size:0.9rem">/100</span></div>
+        ${ev.breakdown.stats.bonus > 0 ? `<span class="badge badge-zzz">+${ev.breakdown.stats.bonus} Excellence Bonus</span>` : ''}
+      </div>
+    </div>
+
+    <div style="margin-bottom:14px">
+      ${pillars.map((p) => {
+        const pct = Math.min(100, Math.round((p.score / p.max) * 100));
+        return `
+          <div class="bar-row">
+            <div class="bar-label">
+              <span><strong>${esc(p.label)}</strong> · <span class="muted">${esc(p.detail)}</span></span>
+              <strong>${p.score}/${p.max}</strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+
+    <div>
+      <div class="muted" style="font-size:0.76rem;text-transform:uppercase;font-weight:700;margin-bottom:8px">Stats vs Recommended Targets</div>
+      ${ev.statComparisons.map((sc) => `
+        <div class="bar-row">
+          <div class="bar-label">
+            <span>${esc(sc.label)}</span>
+            <span>
+              <strong>${sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
+              <span class="muted"> / ${sc.min}–${sc.ideal}${esc(sc.unit)}</span>
+            </span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill status-${sc.status}" style="width:${Math.min(100, sc.pct)}%"></div>
+          </div>
+          ${sc.note ? `<div class="muted" style="font-size:0.71rem;margin-top:3px">${esc(sc.note)}</div>` : ''}
+        </div>
+      `).join('')}
+    </div>
+
+    ${ev.suggestions.length ? `
+      <div style="margin-top:14px">
+        <div class="muted" style="font-size:0.76rem;text-transform:uppercase;font-weight:700">How to Improve Rank</div>
+        <ul class="suggestion-list">
+          ${ev.suggestions.map((s) => `<li class="suggestion-item prio-${esc(s.priority)}">${esc(s.text)}</li>`).join('')}
+        </ul>
+      </div>
+    ` : `<div class="info-callout" style="margin-top:14px;margin-bottom:0">Outstanding build: all key parameters meet or exceed recommended endgame targets!</div>`}
+
+    ${(() => {
+      const n = ch.build?.notes || {};
+      const keyNotes = [
+        ...(n.mainStats || []),
+        ...(n.substats || []),
+        ...(n.weapons || []),
+        ...(n.overview || []).slice(0, 1)
+      ].filter(Boolean);
+      const uniqueNotes = [...new Set(keyNotes)];
+      if (!uniqueNotes.length) return '';
+      return `
+        <details class="note-details" style="margin-top:12px">
+          <summary>Guide Notes & Considerations (${uniqueNotes.length})</summary>
+          <div class="note-box">
+            ${uniqueNotes.map((line) => `<p>• ${esc(line)}</p>`).join('')}
+          </div>
+        </details>
+      `;
+    })()}
+  `;
+}
+
+// =========================================================================
+// VIEW 4: ENKA UID IMPORT
+// =========================================================================
+async function handleEnkaFetch(e) {
+  e.preventDefault();
+  const game = state.enkaGame;
+  const uid = $('#enkaUid').value.trim();
+  const statusEl = $('#enkaStatus');
+  const resultsEl = $('#enkaResults');
+  const btn = $('#enkaSubmitBtn');
+
+  btn.disabled = true;
+  btn.textContent = 'Loading...';
+  statusEl.innerHTML = `<p class="muted">Querying Enka.Network...</p>`;
+  resultsEl.innerHTML = '';
+
+  try {
+    const res = await api('/api/enka', {
+      method: 'POST',
+      body: JSON.stringify({ game, uid })
+    });
+    state.enkaResponse = res;
+    state.userData.lastUid[game] = res.uid;
+
+    statusEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0">
+        <div>
+          <strong>${esc(res.player.nickname)}</strong> (Lv. ${res.player.level}) ·
+          ${res.characters.length} Showcase characters ·
+          <span class="muted">${res.fromCache ? 'From local cache' : 'Live fetch'} (TTL ${res.ttl}s)</span>
+        </div>
+        ${res.characters.length
+          ? `<button class="btn btn-primary btn-sm" id="importAllEnkaBtn">Import All to Favorites</button>`
+          : ''
+        }
+      </div>
+    `;
+
+    if (!res.characters.length) {
+      resultsEl.innerHTML = `<div class="empty-state">Profile found, but no characters are visible in the public Showcase.</div>`;
+      return;
+    }
+
+    resultsEl.innerHTML = res.characters.map((ec, idx) => {
+      const match = ec.catalogId ? state.characters.find((c) => c.id === ec.catalogId) : null;
+      const previewEval = match ? evaluateBuild(match, ec.build) : null;
+      const gm = GAME_META[game];
+      const fieldMap = Object.fromEntries(gm.statFields.map((f) => [f.key, f]));
+      const targetKeys = new Set((match?.build?.statTargets || []).map((t) => t.key));
+      const statEntries = Object.entries(ec.build.stats || {}).filter(([, v]) => v !== '' && v !== 0 && v !== null);
+      const orderedEntries = targetKeys.size
+        ? [
+            ...statEntries.filter(([k]) => targetKeys.has(k)),
+            ...statEntries.filter(([k]) => !targetKeys.has(k))
+          ]
+        : statEntries;
+      const statsSummary = orderedEntries
+        .slice(0, 5)
+        .map(([k, v]) => {
+          const fm = fieldMap[k];
+          const label = fm?.label || k;
+          const unit = fm?.unit || '';
+          return `<span class="mini-stat"><span>${esc(label)}:</span><strong>${esc(v)}${esc(unit)}</strong></span>`;
+        })
+        .join('');
+      const setLabel = [ec.build.primarySet, ec.build.secondarySet].filter(Boolean).join(' + ');
+
+      return `
+        <div class="fav-row" style="--game-accent:${gm.accent}">
+          <div>
+            <strong>${esc(ec.name)}</strong>
+            <span class="badge">Lv.${ec.level}</span>
+            <span class="badge">${gm.constellationLabel[0]}${ec.constellation}</span>
+            <div class="muted" style="font-size:0.82rem;margin:4px 0 0">
+              ${esc(ec.build.weapon || 'Weapon not detected')} · ${esc(setLabel || 'Set to complete')}
+            </div>
+          </div>
+          <div class="fav-summary-stats">
+            ${statsSummary || `<span class="muted">Partial stats: complete in editor or use OCR after importing.</span>`}
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            ${previewEval
+              ? `<span class="rank-chip" style="color:${previewEval.rank.color}">${previewEval.rank.grade} · ${previewEval.score}</span>`
+              : `<span class="badge">Not in catalog</span>`
+            }
+            <button class="btn btn-primary btn-sm" data-import-enka="${idx}" ${!match ? 'disabled title="Sync catalog from GitHub first"' : ''}>
+              Import to Favorites
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const importAllBtn = $('#importAllEnkaBtn');
+    if (importAllBtn) {
+      importAllBtn.addEventListener('click', async () => {
+        let count = 0;
+        for (const ec of res.characters) {
+          if (!ec.catalogId) continue;
+          const saved = await api('/api/builds', {
+            method: 'POST',
+            body: JSON.stringify({ characterId: ec.catalogId, build: ec.build, addToFavorites: true })
+          });
+          state.userData.builds[ec.catalogId] = saved.build;
+          state.userData.favorites = saved.favorites;
+          count++;
+        }
+        renderAll();
+        showToast(`Imported ${count} characters to Favorites!`);
+      });
+    }
+  } catch (err) {
+    statusEl.innerHTML = `<div class="suggestion-item prio-high">${esc(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Load Showcase';
+  }
+}
+
+// =========================================================================
+// VIEW 5: SYNC & MANAGEMENT
+// =========================================================================
+function renderSystemStats() {
+  const s = state.stats;
+  const hsrCnt = state.characters.filter((c) => c.game === 'hsr').length;
+  const zzzCnt = state.characters.filter((c) => c.game === 'zzz').length;
+  const giCnt = state.characters.filter((c) => c.game === 'genshin').length;
+  const updated = state.syncMeta.updatedAt
+    ? new Date(state.syncMeta.updatedAt).toLocaleString('en-US')
+    : 'Never (built-in catalog only)';
+
+  $('#systemStats').innerHTML = `
+    <div class="stat-pill">Total: <strong>${state.characters.length} Units</strong> (HSR ${hsrCnt} · ZZZ ${zzzCnt} · GI ${giCnt})</div>
+    <div class="stat-pill">Server RAM: <strong>${s.memoryMB} MB</strong></div>
+    <div class="stat-pill">Disk Cache: <strong>${s.cacheSizeKB} KB</strong> (${s.cacheFiles} files)</div>
+    <div class="stat-pill">Last GitHub Sync: <strong>${esc(updated)}</strong></div>
+  `;
+}
+
+// =========================================================================
+// GLOBAL EVENT LISTENERS
+// =========================================================================
+function initEvents() {
+  $('#brandHomeBtn').addEventListener('click', () => switchView('home'));
+
+  $('#mainNav').addEventListener('click', (e) => {
+    const btn = e.target.closest('.nav-btn');
+    if (!btn) return;
+    switchView(btn.dataset.view);
+  });
+
+  let searchTimer = null;
+  $('#searchInput').addEventListener('input', (e) => {
+    state.catalogFilter.search = e.target.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => renderCatalog(), 90);
+  });
+
+  $('#raritySegGroup').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.catalogFilter.rarity = btn.dataset.rarity;
+    $$('#raritySegGroup .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    renderCatalog();
+  });
+
+  $('#curatedOnlyBtn').addEventListener('click', () => {
+    state.catalogFilter.curatedOnly = !state.catalogFilter.curatedOnly;
+    $('#curatedOnlyBtn').classList.toggle('active', state.catalogFilter.curatedOnly);
+    renderCatalog();
+  });
+
+  $('#elementDropdownBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const wrap = $('#elementDropdown');
+    const menu = $('#elementDropdownMenu');
+    const isOpen = !menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', isOpen);
+    wrap.classList.toggle('open', !isOpen);
+  });
+
+  $('#elementDropdownMenu').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-el-opt]');
+    if (!item) return;
+    state.catalogFilter.element = item.dataset.elOpt;
+    $('#elementDropdownMenu').classList.add('hidden');
+    $('#elementDropdown').classList.remove('open');
+    populateElementDropdown();
+    renderCatalog();
+  });
+
+  $('#favGameFilters').addEventListener('click', (e) => {
+    const btn = e.target.closest('.game-pill');
+    if (!btn) return;
+    state.favFilter.game = btn.dataset.game;
+    $$('#favGameFilters .game-pill').forEach((b) => b.classList.toggle('active', b === btn));
+    renderFavorites();
+  });
+
+  $('#favSortGroup').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.favFilter.sort = btn.dataset.sort;
+    $$('#favSortGroup .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    renderFavorites();
+  });
+
+  $('#enkaGamePicker').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-enka-game]');
+    if (!btn) return;
+    state.enkaGame = btn.dataset.enkaGame;
+    $$('#enkaGamePicker .game-pill').forEach((b) => b.classList.toggle('active', b === btn));
+    syncEnkaUidInput();
+  });
+
+  $('#customGameSeg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    $('#customGameInput').value = btn.dataset.val;
+    $$('#customGameSeg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+  });
+
+  $('#customRaritySeg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    $('#customRarityInput').value = btn.dataset.val;
+    $$('#customRaritySeg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+  });
+
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('#elementDropdown')) {
+      $('#elementDropdownMenu').classList.add('hidden');
+      $('#elementDropdown').classList.remove('open');
+    }
+    if (!e.target.closest('.combo-wrap')) {
+      $$('.combo-menu').forEach((m) => m.classList.add('hidden'));
+    }
+
+    if (e.target.closest('#backToGamesBtn')) {
+      switchView('home');
+      return;
+    }
+
+    const gotoEnkaBtn = e.target.closest('[data-goto-enka]');
+    if (gotoEnkaBtn) {
+      const g = gotoEnkaBtn.dataset.gotoEnka;
+      closeModal();
+      if (g) {
+        state.enkaGame = g;
+        $$('#enkaGameTabs .game-pill').forEach((b) => b.classList.toggle('active', b.dataset.game === g));
+        $('#enkaUid').value = state.userData.lastUid?.[g] || '';
+      }
+      switchView('enka');
+      return;
+    }
+
+    const roleSwitchBtn = e.target.closest('[data-build-idx]');
+    if (roleSwitchBtn && state.modalCharId) {
+      state.modalBuildIdx = Number(roleSwitchBtn.dataset.buildIdx || 0);
+      const rawChar = state.characters.find((c) => c.id === state.modalCharId);
+      if (rawChar) renderModalHeader(getActiveCharVariant(rawChar));
+      renderModalBody();
+      return;
+    }
+
+    const jumpCharBtn = e.target.closest('[data-jump-char]');
+    if (jumpCharBtn) {
+      openModal(jumpCharBtn.dataset.jumpChar, 'guide');
+      return;
+    }
+
+    const openGameBtn = e.target.closest('[data-open-game]');
+    if (openGameBtn) {
+      openGameCatalog(openGameBtn.dataset.openGame);
+      return;
+    }
+
+    const favBtn = e.target.closest('[data-fav]');
+    if (favBtn) {
+      e.stopPropagation();
+      const id = favBtn.dataset.fav;
+      try {
+        const res = await api('/api/favorites/toggle', {
+          method: 'POST',
+          body: JSON.stringify({ characterId: id })
+        });
+        state.userData.favorites = res.favorites;
+        renderAll();
+        if (state.modalCharId === id) {
+          const ch = state.characters.find((c) => c.id === id);
+          if (ch) renderModalHeader(ch);
+        }
+        showToast(res.isFavorite ? 'Added to favorites ★' : 'Removed from favorites');
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      }
+      return;
+    }
+
+    const openBuildBtn = e.target.closest('[data-open-build]');
+    if (openBuildBtn) {
+      e.stopPropagation();
+      openModal(openBuildBtn.dataset.openBuild, 'mybuild');
+      return;
+    }
+
+    const openGuideBtn = e.target.closest('[data-open-guide]');
+    if (openGuideBtn) {
+      e.stopPropagation();
+      openModal(openGuideBtn.dataset.openGuide, 'guide');
+      return;
+    }
+
+    const card = e.target.closest('.char-card');
+    if (card) {
+      openModal(card.dataset.id, 'guide');
+      return;
+    }
+
+    const enkaImportBtn = e.target.closest('[data-import-enka]');
+    if (enkaImportBtn && state.enkaResponse) {
+      const idx = Number(enkaImportBtn.dataset.importEnka);
+      const ec = state.enkaResponse.characters[idx];
+      if (!ec || !ec.catalogId) return;
+      try {
+        const saved = await api('/api/builds', {
+          method: 'POST',
+          body: JSON.stringify({ characterId: ec.catalogId, build: ec.build, addToFavorites: true })
+        });
+        state.userData.builds[ec.catalogId] = saved.build;
+        state.userData.favorites = saved.favorites;
+        renderAll();
+        showToast(`Imported ${ec.name}! Current Rank: ${saved.evaluation.rank.grade}`);
+        openModal(ec.catalogId, 'mybuild');
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      }
+    }
+  });
+
+  $('#modalTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    state.modalTab = btn.dataset.tab;
+    updateModalTabButtons();
+    renderModalBody();
+  });
+
+  $('#charModal').addEventListener('click', (e) => {
+    if (e.target.id === 'charModal') closeModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.modalCharId) closeModal();
+  });
+
+  document.addEventListener('paste', (e) => {
+    if (!state.modalCharId || state.modalTab !== 'mybuild' || !state._activeOcrImageHandler) return;
+    const items = Array.from(e.clipboardData?.items || []);
+    const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
+    if (imgItem) {
+      const file = imgItem.getAsFile();
+      if (file) {
+        e.preventDefault();
+        state._activeOcrImageHandler(file);
+      }
+    }
+  });
+
+  $('#enkaForm').addEventListener('submit', handleEnkaFetch);
+
+  $('#syncBtn').addEventListener('click', async () => {
+    const btn = $('#syncBtn');
+    const out = $('#syncOutput');
+    btn.disabled = true;
+    btn.textContent = 'Syncing...';
+    out.innerHTML = `<p class="muted">Fetching open-source datasets from GitHub...</p>`;
+    try {
+      const res = await api('/api/sync', { method: 'POST' });
+      await bootstrap();
+      out.innerHTML = `
+        <div class="info-callout" style="margin-bottom:0">
+          <strong>Sync complete!</strong> Total catalog: ${res.totalCharacters} characters.<br/>
+          ${res.sources.map((s) => `• ${esc(s.name)}: ${s.status === 'ok' ? `${s.count} loaded` : `error (${esc(s.error)})`}`).join('<br/>')}
+        </div>
+      `;
+      showToast('Open-source dataset updated!');
+    } catch (err) {
+      out.innerHTML = `<div class="suggestion-item prio-high">${esc(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sync from GitHub';
+    }
+  });
+
+  $('#exportBackupBtn').addEventListener('click', async () => {
+    try {
+      const data = await api('/api/backup/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hoyo-build-hub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup exported!');
+    } catch (err) {
+      showToast(`Export error: ${err.message}`);
+    }
+  });
+
+  $('#importBackupInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text);
+      await api('/api/backup/import', { method: 'POST', body: JSON.stringify(json) });
+      await bootstrap();
+      showToast('Backup imported successfully!');
+    } catch (err) {
+      showToast(`Import error: ${err.message}`);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  $('#customGuideForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const game = fd.get('game');
+    const name = String(fd.get('name') || '').trim();
+    const element = String(fd.get('element') || '').trim();
+    const rarity = Number(fd.get('rarity') || 5);
+    const role = String(fd.get('role') || '').trim() || `${element} · Custom`;
+    const metaTier = String(fd.get('metaTier') || 'T1').trim();
+
+    const weapons = String(fd.get('weapons') || '')
+      .split('\n').map((s) => s.trim()).filter(Boolean)
+      .map((w, i) => ({ name: w, tier: i === 0 ? 'BiS' : i === 1 ? 'Great' : 'F2P', note: '' }));
+
+    const sets = String(fd.get('sets') || '')
+      .split('\n').map((s) => s.trim()).filter(Boolean)
+      .map((s, i) => ({ name: s, tier: i === 0 ? 'BiS' : 'Great', note: '' }));
+
+    const secSet = String(fd.get('secondarySet') || '').trim();
+    const teamMembers = String(fd.get('teamMembers') || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+
+    const gm = GAME_META[game];
+    const mainStats = {};
+    for (const sl of gm.slots) mainStats[sl.key] = ['ATK%', 'CRIT Rate', 'CRIT DMG'];
+
+    const guide = {
+      game,
+      name,
+      element,
+      rarity,
+      role,
+      metaTier,
+      build: {
+        weapons: weapons.length ? weapons : [{ name: 'Signature', tier: 'BiS', note: '' }],
+        sets: sets.length ? sets : [{ name: 'BiS Set (4pc)', tier: 'BiS', note: '' }],
+        secondarySets: secSet ? [{ name: secSet, tier: 'BiS', note: '' }] : [],
+        mainStats,
+        substats: ['CRIT Rate', 'CRIT DMG', 'ATK%'],
+        skillPriority: ['Ultimate', 'Skill', 'Basic'],
+        statTargets: [
+          { key: 'atk', label: 'ATK', unit: '', min: 2200, ideal: 2800, weight: 1.2 },
+          { key: 'critRate', label: 'CRIT Rate', unit: '%', min: 65, ideal: 80, weight: 1.5 },
+          { key: 'critDmg', label: 'CRIT DMG', unit: '%', min: 140, ideal: 185, weight: 1.5 }
+        ]
+      },
+      teams: teamMembers.length
+        ? [{ name: `${name} Team`, type: 'Custom', members: teamMembers, note: 'Custom team composition.' }]
+        : []
+    };
+
+    try {
+      await api('/api/guides', { method: 'POST', body: JSON.stringify({ guide }) });
+      e.target.reset();
+      await bootstrap();
+      showToast(`Saved ${name}'s guide to catalog!`);
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+    }
+  });
+}
+
+initEvents();
+bootstrap().catch((err) => {
+  showToast(`Startup error: ${err.message}`);
+});
