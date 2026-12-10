@@ -1459,42 +1459,55 @@ function renderModalHeader(ch) {
       </div>
 
       <div class="char-page-nav-right">
-        ${savedEval ? `
-          <button type="button" class="char-header-rank-btn" data-switch-char-tab="mybuild" title="Jump to My Build & Ranking" style="--rank-accent:${savedEval.rank.color}">
-            <span class="char-header-rank-lbl">Saved Rank</span>
-            <strong class="char-header-rank-grade" style="color:${savedEval.rank.color}">${savedEval.rank.grade}</strong>
-            <span class="char-header-rank-score">${savedEval.score}</span>
-          </button>
-        ` : `
-          <button type="button" class="btn btn-primary btn-sm" data-switch-char-tab="mybuild" title="Enter your build to get a B to SSS+ rating">
-            Rate Build →
-          </button>
-        `}
+        ${ch.guideUrl ? `<a class="btn btn-secondary btn-sm char-ext-btn" href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Guide ↗</a>` : ''}
+        <a class="btn btn-secondary btn-sm char-ext-btn" href="${esc(prydwenUrl)}" target="_blank" rel="noopener">Prydwen.gg ↗</a>
         <button type="button" class="fav-btn char-page-fav ${isFav ? 'active' : ''}" id="modalFavBtn" data-fav="${esc(ch.id)}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${isFav ? 'true' : 'false'}">
           ${isFav ? '★' : '☆'}
         </button>
       </div>
     </div>
 
-    <div class="char-page-identity">
-      <div class="char-hero-portrait-frame rarity-${ch.rarity || 5}">
-        ${avatarHtml(ch, 80)}
+    <div class="char-page-hero-main">
+      <div class="char-page-identity">
+        <div class="char-hero-portrait-frame rarity-${ch.rarity || 5}">
+          ${avatarHtml(ch, 86)}
+        </div>
+        <div class="char-page-title-block">
+          <div class="char-page-title-row">
+            <h2 class="char-page-name">${esc(ch.name)}</h2>
+            ${ch.metaTier ? `<span class="badge badge-tier char-meta-pill">${esc(ch.metaTier)}</span>` : ''}
+          </div>
+          <div class="char-page-role-line">${esc(ch.role || 'Playable Character')}</div>
+          <div class="char-page-tags">
+            <span class="badge badge-${ch.game}">${esc(gm.name)}</span>
+            <span class="badge badge-rarity-${ch.rarity || 5}">${esc(rarityBadge)}</span>
+            <span class="badge">${esc(ch.element)}</span>
+            <span class="char-source-tag">Source: ${esc(ch.source || 'Local Catalog')}</span>
+          </div>
+        </div>
       </div>
-      <div class="char-page-title-block">
-        <div class="char-page-title-row">
-          <h2 class="char-page-name">${esc(ch.name)}</h2>
-          <span class="badge badge-${ch.game}">${esc(gm.name)}</span>
-          <span class="badge badge-rarity-${ch.rarity || 5}">${esc(rarityBadge)}</span>
-          <span class="badge">${esc(ch.element)}</span>
-          ${ch.metaTier ? `<span class="badge badge-tier">${esc(ch.metaTier)}</span>` : ''}
-        </div>
-        <div class="char-page-role-line">${esc(ch.role || 'Playable Character')}</div>
-        <div class="char-page-sub muted">
-          <span>Source: ${esc(ch.source || 'Local Catalog')}</span>
-          ${ch.guideUrl ? `<span>·</span><a href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Team Guide ↗</a>` : ''}
-          <span>·</span>
-          <a href="${esc(prydwenUrl)}" target="_blank" rel="noopener">Open on Prydwen.gg ↗</a>
-        </div>
+
+      <div class="char-hero-rating-slot">
+        ${savedEval ? `
+          <button type="button" class="char-hero-rank-card" data-switch-char-tab="mybuild" title="Open My Build & Ranking" style="--rank-accent:${savedEval.rank.color}">
+            <div class="char-hero-rank-left">
+              <span class="char-hero-rank-grade" style="color:${savedEval.rank.color}">${savedEval.rank.grade}</span>
+            </div>
+            <div class="char-hero-rank-info">
+              <span class="char-header-rank-lbl">Saved Build Rating</span>
+              <strong>${savedEval.score} <small>/ 100 · ${esc(savedEval.rank.label)}</small></strong>
+              <span class="char-hero-rank-cta">Inspect &amp; Edit →</span>
+            </div>
+          </button>
+        ` : `
+          <button type="button" class="char-hero-rank-card is-empty" data-switch-char-tab="mybuild" title="Enter your build to get a B to SSS+ rating">
+            <div class="char-hero-rank-info">
+              <span class="char-header-rank-lbl">Build Evaluation</span>
+              <strong>Not Rated Yet</strong>
+              <span class="char-hero-rank-cta">Rate Your Build (B → SSS+) →</span>
+            </div>
+          </button>
+        `}
       </div>
     </div>
   `;
@@ -2207,7 +2220,18 @@ function buildGuideTabHtml(ch) {
     </li>
   `;
 
-  const weaponsHtml = (b.weapons || []).map((w) => renderGuideEntry(w, 'weapon')).join('');
+  const allWeapons = b.weapons || [];
+  const primaryWeapons = allWeapons.slice(0, 5);
+  const extraWeapons = allWeapons.slice(5);
+  const weaponsHtml = primaryWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('');
+  const extraWeaponsHtml = extraWeapons.length
+    ? `
+      <details class="note-details" style="margin-top:10px">
+        <summary>Show ${extraWeapons.length} more recommended ${esc(gm.weaponLabel)}s</summary>
+        <ul class="guide-list" style="margin-top:8px">${extraWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
+      </details>
+    `
+    : '';
   const condWeaponsHtml = (b.conditionalWeapons || []).length
     ? `
       <details class="note-details" style="margin-top:10px">
@@ -2373,45 +2397,69 @@ function buildGuideTabHtml(ch) {
     ${renderRoleSwitcherHtml(ch)}
     ${quickSummaryHtml}
     ${overviewHtml}
-    <div class="guide-grid">
-      <div class="guide-box">
-        <h3>Recommended ${esc(gm.weaponLabel)}s</h3>
-        <ul class="guide-list">${weaponsHtml || '<li class="muted">No data</li>'}</ul>
-        ${condWeaponsHtml}
-        ${renderNotesBlockHtml(notes.weapons, 'Weapon Considerations')}
+    <div class="guide-columns">
+      <div class="guide-col">
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Recommended ${esc(gm.weaponLabel)}s</h3>
+            ${allWeapons.length ? `<span class="guide-count-pill">${allWeapons.length}</span>` : ''}
+          </div>
+          <ul class="guide-list">${weaponsHtml || '<li class="muted">No data</li>'}</ul>
+          ${extraWeaponsHtml}
+          ${condWeaponsHtml}
+          ${renderNotesBlockHtml(notes.weapons, 'Weapon Considerations')}
+        </div>
+
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Skill / Talent Priority</h3>
+          </div>
+          <ul class="substat-list">${skillsHtml || '<li class="muted">No data</li>'}</ul>
+          ${renderNotesBlockHtml(notes.talents, 'Talent Notes')}
+        </div>
       </div>
 
-      <div class="guide-box">
-        <h3>${esc(gm.setLabel)}</h3>
-        <ul class="guide-list">${setsHtml || '<li class="muted">No data</li>'}</ul>
-        ${condSetsHtml}
-        ${renderNotesBlockHtml(notes.artifacts, 'Artifact Set Considerations')}
+      <div class="guide-col">
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>${esc(gm.setLabel)}</h3>
+            ${(b.sets || []).length ? `<span class="guide-count-pill">${b.sets.length}</span>` : ''}
+          </div>
+          <ul class="guide-list">${setsHtml || '<li class="muted">No data</li>'}</ul>
+          ${condSetsHtml}
+          ${renderNotesBlockHtml(notes.artifacts, 'Artifact Set Considerations')}
+        </div>
+
+        ${secondarySetsHtml}
+
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Main Stats by Slot</h3>
+            <span class="guide-sub-hint">Primary</span>
+          </div>
+          <div class="guide-list">${mainStatsHtml}</div>
+          ${renderNotesBlockHtml(notes.mainStats, 'Main Stat Considerations')}
+        </div>
       </div>
 
-      ${secondarySetsHtml}
+      <div class="guide-col guide-col-stats">
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Endgame Stat Targets</h3>
+            <span class="guide-sub-hint">Build Rating</span>
+          </div>
+          <div class="guide-list">${targetsHtml || '<li class="muted">No specific stat threshold required for this role</li>'}</div>
+          ${showFavCallout ? `<div class="fav-callout"><strong>Favonius Note:</strong> CRIT Rate is NOT required by default for this build, but if you equip a Favonius weapon, aim for ~30–40% CRIT Rate to trigger its passive consistently.</div>` : ''}
+        </div>
 
-      <div class="guide-box">
-        <h3>Main Stats by Slot</h3>
-        <div class="guide-list">${mainStatsHtml}</div>
-        ${renderNotesBlockHtml(notes.mainStats, 'Main Stat Considerations')}
-      </div>
-
-      <div class="guide-box">
-        <h3>Priority Substats</h3>
-        <ul class="substat-list">${substatsHtml || '<li class="muted">No substat priority listed</li>'}</ul>
-        ${renderNotesBlockHtml(notes.substats, 'Substat Considerations')}
-      </div>
-
-      <div class="guide-box">
-        <h3>Endgame Stat Targets (Build Rating)</h3>
-        <div class="guide-list">${targetsHtml || '<li class="muted">No specific stat threshold required for this role</li>'}</div>
-        ${showFavCallout ? `<div class="fav-callout"><strong>Favonius Note:</strong> CRIT Rate is NOT required by default for this build, but if you equip a Favonius weapon, aim for ~30–40% CRIT Rate to trigger its passive consistently.</div>` : ''}
-      </div>
-
-      <div class="guide-box">
-        <h3>Skill / Talent Priority</h3>
-        <ul class="substat-list">${skillsHtml || '<li class="muted">No data</li>'}</ul>
-        ${renderNotesBlockHtml(notes.talents, 'Talent Notes')}
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Priority Substats</h3>
+            <span class="guide-sub-hint">Secondary</span>
+          </div>
+          <ul class="substat-list">${substatsHtml || '<li class="muted">No substat priority listed</li>'}</ul>
+          ${renderNotesBlockHtml(notes.substats, 'Substat Considerations')}
+        </div>
       </div>
     </div>
   `;
