@@ -2349,20 +2349,38 @@ function buildTeamsTabHtml(ch) {
           return { raw: m, linked, isCurrent, subChars, sIdx };
         });
 
-        const hasAnySubs = slotEntries.some((s) => !s.isCurrent && s.subChars.length > 0);
+        const subSlotsCount = slotEntries.filter((s) => !s.isCurrent && s.subChars.length > 0).length;
+        const hasAnySubs = subSlotsCount > 0;
+        const typeKey = String(t.type || 'meta').toLowerCase().includes('f2p')
+          ? 'f2p'
+          : String(t.type || '').toLowerCase().includes('archetype')
+            ? 'archetype'
+            : String(t.type || '').toLowerCase().includes('custom')
+              ? 'custom'
+              : 'meta';
 
         const slotsHtml = slotEntries.map((slot) => {
           const displayName = slot.linked?.name || slot.raw;
           const elText = slot.linked?.element || '';
+          const shortRole = slot.linked?.role
+            ? String(slot.linked.role).split('·').pop().trim()
+            : '';
+          const metaLine = [elText, shortRole].filter(Boolean).join(' · ');
+          const builtRec = slot.linked && state.userData.builds[slot.linked.id]
+            ? evaluateBuild(slot.linked, state.userData.builds[slot.linked.id])
+            : null;
 
           const topContent = `
-            ${renderMiniCharAvatarHtml(slot.linked, displayName, 36)}
+            ${renderMiniCharAvatarHtml(slot.linked, displayName, 44)}
             <div class="team-slot-info">
-              <div class="team-slot-name" title="${esc(displayName)}">${esc(displayName)}</div>
+              <div class="team-slot-name-row">
+                <span class="team-slot-name" title="${esc(displayName)}">${esc(displayName)}</span>
+                ${builtRec ? `<span class="team-slot-rank" style="color:${builtRec.rank.color};border-color:${builtRec.rank.color}55" title="Your saved build: ${builtRec.rank.grade} (${builtRec.score})">${builtRec.rank.grade}</span>` : ''}
+              </div>
               <div class="team-slot-meta">
                 ${slot.isCurrent
-                  ? `<span class="team-slot-current-tag">★ Selected</span>`
-                  : `<span class="muted">${esc(elText)}</span><span class="team-slot-arrow">↗</span>`}
+                  ? `<span class="team-slot-current-tag">★ ${esc(shortRole || 'Selected')}</span>`
+                  : `<span class="team-slot-role-txt" title="${esc(metaLine)}">${esc(metaLine)}</span><span class="team-slot-arrow">↗</span>`}
               </div>
             </div>
           `;
@@ -2393,7 +2411,7 @@ function buildTeamsTabHtml(ch) {
               </button>
             `;
           } else if (slot.isCurrent) {
-            subTriggerHtml = `<div class="team-slot-sub-placeholder">Core unit</div>`;
+            subTriggerHtml = `<div class="team-slot-sub-placeholder">✦ Active Unit</div>`;
           }
 
           return `
@@ -2437,13 +2455,16 @@ function buildTeamsTabHtml(ch) {
           }).join('');
 
         return `
-        <div class="team-card" data-team-card="${tIdx}">
+        <div class="team-card team-type-${typeKey}" data-team-card="${tIdx}">
           <div class="team-card-head">
-            <h3 class="team-card-title">${esc(t.name)}</h3>
+            <div class="team-card-title-wrap">
+              <span class="team-index-badge">#${tIdx + 1}</span>
+              <h3 class="team-card-title">${esc(t.name)}</h3>
+            </div>
             <div class="team-card-actions">
               ${hasAnySubs ? `
                 <button type="button" class="team-subs-all-btn" data-toggle-all-subs="${tIdx}" aria-expanded="false">
-                  ⇄ Substitutes
+                  ⇄ Substitutes (${subSlotsCount})
                 </button>
               ` : ''}
               <span class="tier-tag tier-${tagClass}">${esc(t.type || 'Team')}</span>
@@ -2453,7 +2474,7 @@ function buildTeamsTabHtml(ch) {
             ${slotsHtml}
           </div>
           ${hasAnySubs ? `<div class="team-subs-drawer hidden" data-subs-drawer="${tIdx}">${subRowsHtml}</div>` : ''}
-          ${t.note ? `<p class="team-card-note muted">${esc(t.note)}</p>` : ''}
+          ${t.note ? `<div class="team-card-note"><span class="team-note-ico" aria-hidden="true">✦</span><span>${esc(t.note)}</span></div>` : ''}
         </div>
       `;
       }).join('')}
