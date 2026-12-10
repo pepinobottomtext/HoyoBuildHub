@@ -1732,6 +1732,21 @@ function findCharByMemberName(game, memberName) {
   return sameGame.find((c) => norm(c.name) === canonical) || null;
 }
 
+function renderMiniCharAvatarHtml(ch, fallbackName, size = 34) {
+  const mono = esc(initials(ch?.name || fallbackName));
+  const rar = ch?.rarity ? `rarity-${ch.rarity}` : '';
+  const style = `width:${size}px;height:${size}px`;
+  if (ch?.icon) {
+    return `
+      <span class="team-char-avatar ${rar}" style="${style}">
+        <span class="team-char-avatar-fb">${mono}</span>
+        <img src="${esc(proxyImgUrl(ch.icon))}" alt="${esc(ch.name)}" width="${size}" height="${size}" decoding="async" onload="this.previousElementSibling?.remove()" onerror="this.remove()" />
+      </span>
+    `;
+  }
+  return `<span class="team-char-avatar ${rar}" style="${style}"><span class="team-char-avatar-fb">${mono}</span></span>`;
+}
+
 function buildTeamsTabHtml(ch) {
   const teams = ch.teams || [];
   const gm = GAME_META[ch.game];
@@ -1745,26 +1760,131 @@ function buildTeamsTabHtml(ch) {
     `;
   }
 
+  const colsClass = ch.game === 'zzz' ? 'cols-3' : 'cols-4';
+
   return `
     <div class="team-grid">
-      ${teams.map((t) => {
+      ${teams.map((t, tIdx) => {
         const tagClass = t.type === 'F2P' ? 'F2P' : t.type === 'Archetype' ? 'Great' : 'BiS';
-        return `
-        <div class="team-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-            <h3 style="margin:0">${esc(t.name)}</h3>
-            <span class="tier-tag tier-${tagClass}">${esc(t.type || 'Team')}</span>
-          </div>
-          <div class="team-members">
-            ${(t.members || []).map((m) => {
-              const linked = findCharByMemberName(ch.game, m);
-              if (linked && linked.id !== ch.id) {
-                return `<button type="button" class="member-pill" data-jump-char="${esc(linked.id)}" title="Open ${esc(linked.name)} build guide" style="cursor:pointer">${esc(m)} ↗</button>`;
+        const members = t.members || [];
+        const subsMap = t.substitutes || {};
+
+        const slotEntries = members.map((m, sIdx) => {
+          const linked = findCharByMemberName(ch.game, m);
+          const isCurrent = Boolean(linked && linked.id === ch.id);
+          const subNames = (subsMap[m] || []).filter(Boolean);
+          const subChars = subNames.map((sn) => ({
+            name: sn,
+            char: findCharByMemberName(ch.game, sn)
+          }));
+          return { raw: m, linked, isCurrent, subChars, sIdx };
+        });
+
+        const hasAnySubs = slotEntries.some((s) => !s.isCurrent && s.subChars.length > 0);
+
+        const slotsHtml = slotEntries.map((slot) => {
+          const displayName = slot.linked?.name || slot.raw;
+          const elText = slot.linked?.element || '';
+
+          const topContent = `
+            ${renderMiniCharAvatarHtml(slot.linked, displayName, 36)}
+            <div class="team-slot-info">
+              <div class="team-slot-name" title="${esc(displayName)}">${esc(displayName)}</div>
+              <div class="team-slot-meta">
+                ${slot.isCurrent
+                  ? `<span class="team-slot-current-tag">★ Selected</span>`
+                  : `<span class="muted">${esc(elText)}</span><span class="team-slot-arrow">↗</span>`}
+              </div>
+            </div>
+          `;
+
+          const mainEl = !slot.isCurrent && slot.linked
+            ? `<button type="button" class="team-slot-main clickable" data-jump-char="${esc(slot.linked.id)}" title="Open ${esc(displayName)} build guide">${topContent}</button>`
+            : `<div class="team-slot-main">${topContent}</div>`;
+
+          let subTriggerHtml = '';
+          if (!slot.isCurrent && slot.subChars.length) {
+            const firstSub = slot.subChars[0];
+            const extraCount = slot.subChars.length - 1;
+            const miniStack = slot.subChars.slice(0, 3).map((sc) =>
+              renderMiniCharAvatarHtml(sc.char, sc.name, 18)
+            ).join('');
+            const label = extraCount > 0 ? `${firstSub.name} +${extraCount}` : firstSub.name;
+            subTriggerHtml = `
+              <button
+                type="button"
+                class="team-slot-sub-btn"
+                data-toggle-slot-sub="${tIdx}:${slot.sIdx}"
+                title="View substitutes for ${esc(displayName)}"
+                aria-expanded="false"
+              >
+                <span class="team-sub-stack">${miniStack}</span>
+                <span class="team-sub-preview">⇄ ${esc(label)}</span>
+                <span class="team-sub-caret">▾</span>
+              </button>
+            `;
+          } else if (slot.isCurrent) {
+            subTriggerHtml = `<div class="team-slot-sub-placeholder">Core unit</div>`;
+          }
+
+          return `
+            <div class="team-slot ${slot.isCurrent ? 'is-current' : ''}" data-slot-card="${tIdx}:${slot.sIdx}">
+              ${mainEl}
+              ${subTriggerHtml}
+            </div>
+          `;
+        }).join('');
+
+        // Pre-render the expandable substitute rows (one per teammate slot) so toggling is instant & flicker-free
+        const subRowsHtml = slotEntries
+          .filter((s) => !s.isCurrent && s.subChars.length)
+          .map((slot) => {
+            const targetName = slot.linked?.name || slot.raw;
+            const chipsHtml = slot.subChars.map((sc) => {
+              const avatar = renderMiniCharAvatarHtml(sc.char, sc.name, 26);
+              const meta = sc.char?.element ? `<span class="team-sub-el">${esc(sc.char.element)}</span>` : '';
+              if (sc.char) {
+                return `
+                  <button type="button" class="team-sub-chip" data-jump-char="${esc(sc.char.id)}" title="Open ${esc(sc.char.name)} build guide">
+                    ${avatar}
+                    <span class="team-sub-chip-name">${esc(sc.char.name)}</span>
+                    ${meta}
+                    <span class="team-slot-arrow">↗</span>
+                  </button>
+                `;
               }
-              return `<span class="member-pill">${esc(m)}</span>`;
-            }).join('')}
+              return `<span class="team-sub-chip">${avatar}<span class="team-sub-chip-name">${esc(sc.name)}</span></span>`;
+            }).join('');
+
+            return `
+              <div class="team-sub-row hidden" data-sub-row="${tIdx}:${slot.sIdx}">
+                <div class="team-sub-row-label">
+                  <span class="team-sub-row-icon">⇄</span>
+                  <span>Instead of <strong>${esc(targetName)}</strong></span>
+                </div>
+                <div class="team-sub-chips">${chipsHtml}</div>
+              </div>
+            `;
+          }).join('');
+
+        return `
+        <div class="team-card" data-team-card="${tIdx}">
+          <div class="team-card-head">
+            <h3 class="team-card-title">${esc(t.name)}</h3>
+            <div class="team-card-actions">
+              ${hasAnySubs ? `
+                <button type="button" class="team-subs-all-btn" data-toggle-all-subs="${tIdx}" aria-expanded="false">
+                  ⇄ Substitutes
+                </button>
+              ` : ''}
+              <span class="tier-tag tier-${tagClass}">${esc(t.type || 'Team')}</span>
+            </div>
           </div>
-          <p class="muted" style="margin:0">${esc(t.note || '')}</p>
+          <div class="team-slots-grid ${colsClass}">
+            ${slotsHtml}
+          </div>
+          ${hasAnySubs ? `<div class="team-subs-drawer hidden" data-subs-drawer="${tIdx}">${subRowsHtml}</div>` : ''}
+          ${t.note ? `<p class="team-card-note muted">${esc(t.note)}</p>` : ''}
         </div>
       `;
       }).join('')}
@@ -2557,6 +2677,79 @@ function initEvents() {
     const jumpCharBtn = e.target.closest('[data-jump-char]');
     if (jumpCharBtn) {
       openModal(jumpCharBtn.dataset.jumpChar, 'guide');
+      return;
+    }
+
+    const slotSubBtn = e.target.closest('[data-toggle-slot-sub]');
+    if (slotSubBtn) {
+      const key = slotSubBtn.dataset.toggleSlotSub;
+      const [tIdx] = key.split(':');
+      const card = slotSubBtn.closest(`[data-team-card="${tIdx}"]`);
+      if (card) {
+        const drawer = card.querySelector(`[data-subs-drawer="${tIdx}"]`);
+        const targetRow = card.querySelector(`[data-sub-row="${key}"]`);
+        const allBtn = card.querySelector(`[data-toggle-all-subs="${tIdx}"]`);
+        const wasOnlyOpen =
+          drawer &&
+          !drawer.classList.contains('hidden') &&
+          targetRow &&
+          !targetRow.classList.contains('hidden') &&
+          card.querySelectorAll('[data-sub-row]:not(.hidden)').length === 1;
+
+        card.querySelectorAll('[data-toggle-slot-sub]').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-expanded', 'false');
+        });
+        card.querySelectorAll('[data-slot-card]').forEach((sc) => sc.classList.remove('sub-open'));
+        card.querySelectorAll('[data-sub-row]').forEach((r) => r.classList.add('hidden'));
+        if (allBtn) {
+          allBtn.classList.remove('active');
+          allBtn.setAttribute('aria-expanded', 'false');
+        }
+
+        if (wasOnlyOpen) {
+          drawer.classList.add('hidden');
+        } else if (drawer && targetRow) {
+          drawer.classList.remove('hidden');
+          targetRow.classList.remove('hidden');
+          slotSubBtn.classList.add('active');
+          slotSubBtn.setAttribute('aria-expanded', 'true');
+          card.querySelector(`[data-slot-card="${key}"]`)?.classList.add('sub-open');
+        }
+      }
+      return;
+    }
+
+    const allSubsBtn = e.target.closest('[data-toggle-all-subs]');
+    if (allSubsBtn) {
+      const tIdx = allSubsBtn.dataset.toggleAllSubs;
+      const card = allSubsBtn.closest(`[data-team-card="${tIdx}"]`);
+      if (card) {
+        const drawer = card.querySelector(`[data-subs-drawer="${tIdx}"]`);
+        const rows = [...card.querySelectorAll('[data-sub-row]')];
+        const allOpen =
+          drawer &&
+          !drawer.classList.contains('hidden') &&
+          rows.every((r) => !r.classList.contains('hidden'));
+
+        card.querySelectorAll('[data-toggle-slot-sub]').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-expanded', 'false');
+        });
+        card.querySelectorAll('[data-slot-card]').forEach((sc) => sc.classList.remove('sub-open'));
+
+        if (allOpen) {
+          drawer.classList.add('hidden');
+          rows.forEach((r) => r.classList.add('hidden'));
+          allSubsBtn.classList.remove('active');
+          allSubsBtn.setAttribute('aria-expanded', 'false');
+        } else if (drawer) {
+          drawer.classList.remove('hidden');
+          rows.forEach((r) => r.classList.remove('hidden'));
+          allSubsBtn.classList.add('active');
+          allSubsBtn.setAttribute('aria-expanded', 'true');
+        }
+      }
       return;
     }
 

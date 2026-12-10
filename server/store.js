@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INITIAL_CATALOG } from '../shared/catalog.js';
 import { TEAMS_CATALOG } from './teams_catalog.js';
+import { computeTeamSubstitutes } from './team_subs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = process.env.HOYO_DATA_DIR
@@ -254,7 +255,13 @@ function enrichTeamsBidirectionally(characters) {
       }
 
       // Keep UI crisp for universal supports (e.g. Bennett, Furina, Astra Yao) while preserving all primary comps
-      ch.teams = merged.slice(0, 12);
+      ch.teams = merged.slice(0, 12).map((team) => ({
+        ...team,
+        substitutes:
+          team.substitutes && Object.keys(team.substitutes).length
+            ? team.substitutes
+            : computeTeamSubstitutes(game, team, list, canonicalMemberNorm)
+      }));
     }
   }
 }
