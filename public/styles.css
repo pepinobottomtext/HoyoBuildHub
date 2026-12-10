@@ -142,32 +142,32 @@ body {
   font-family: var(--font-sans);
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 75% 40% at 15% -5%, rgba(99, 102, 241, 0.08), transparent 62%),
-    radial-gradient(ellipse 65% 35% at 88% 0%, rgba(56, 189, 248, 0.05), transparent 60%);
-  background-attachment: fixed;
+    radial-gradient(ellipse 75% 420px at 15% 0%, rgba(99, 102, 241, 0.09), transparent 70%),
+    radial-gradient(ellipse 65% 360px at 88% 0%, rgba(56, 189, 248, 0.05), transparent 68%);
+  background-repeat: no-repeat;
+  background-size: 100% 560px;
   color: var(--text);
   min-height: 100vh;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 :root[data-game-theme="genshin"] body {
   background-image:
-    radial-gradient(ellipse 75% 42% at 12% -6%, rgba(88, 180, 232, 0.13), transparent 62%),
-    radial-gradient(ellipse 65% 38% at 88% -4%, rgba(216, 178, 104, 0.11), transparent 58%);
+    radial-gradient(ellipse 75% 420px at 12% 0%, rgba(88, 180, 232, 0.13), transparent 68%),
+    radial-gradient(ellipse 65% 380px at 88% 0%, rgba(216, 178, 104, 0.11), transparent 66%);
 }
 
 :root[data-game-theme="hsr"] body {
   background-image:
-    radial-gradient(ellipse 75% 45% at 15% -6%, rgba(124, 93, 250, 0.16), transparent 60%),
-    radial-gradient(ellipse 60% 35% at 88% 2%, rgba(240, 196, 77, 0.09), transparent 58%);
+    radial-gradient(ellipse 75% 440px at 15% 0%, rgba(124, 93, 250, 0.16), transparent 68%),
+    radial-gradient(ellipse 60% 360px at 88% 0%, rgba(240, 196, 77, 0.09), transparent 66%);
 }
 
 :root[data-game-theme="zzz"] body {
   background-image:
-    radial-gradient(ellipse 70% 38% at 10% -6%, rgba(255, 107, 26, 0.13), transparent 58%),
-    radial-gradient(ellipse 55% 30% at 92% 4%, rgba(255, 255, 255, 0.04), transparent 55%);
+    radial-gradient(ellipse 70% 400px at 10% 0%, rgba(255, 107, 26, 0.13), transparent 65%),
+    radial-gradient(ellipse 55% 320px at 92% 0%, rgba(255, 255, 255, 0.04), transparent 62%);
 }
 
 /* Accessible keyboard focus across all interactive elements */
@@ -246,24 +246,22 @@ a:hover {
   position: sticky;
   top: 12px;
   z-index: 40;
-  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.42);
-  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.3);
+  contain: layout style;
+  transform: translateZ(0);
 }
 
 :root[data-game-theme="genshin"] .topbar {
-  border-color: rgba(216, 178, 104, 0.28);
-  box-shadow: 0 12px 32px rgba(4, 10, 24, 0.5), inset 0 1px 0 rgba(245, 239, 224, 0.08);
+  border-color: rgba(216, 178, 104, 0.3);
 }
 
 :root[data-game-theme="hsr"] .topbar {
-  border-color: rgba(167, 139, 250, 0.28);
-  box-shadow: 0 12px 32px rgba(4, 6, 20, 0.55), inset 0 1px 0 rgba(167, 139, 250, 0.1);
+  border-color: rgba(167, 139, 250, 0.3);
 }
 
 :root[data-game-theme="zzz"] .topbar {
-  border-color: rgba(255, 107, 26, 0.34);
+  border-color: rgba(255, 107, 26, 0.38);
   border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .brand {
@@ -433,7 +431,7 @@ a:hover {
     radial-gradient(circle at 92% 0%, rgba(216, 178, 104, 0.13), transparent 46%),
     linear-gradient(160deg, rgba(23, 30, 48, 0.94), rgba(14, 19, 32, 0.98));
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-md);
+  contain: layout style;
 }
 
 .home-hero-copy {
@@ -673,13 +671,13 @@ a:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  contain: layout style paint;
+  transition: transform 0.16s ease, border-color 0.16s ease;
 }
 
 .game-hub-card:hover {
-  transform: translateY(-5px);
+  transform: translateY(-4px);
   border-color: var(--game-accent);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5), 0 0 24px -6px var(--game-glow);
 }
 
 .hub-banner {
@@ -1259,8 +1257,13 @@ a:hover {
   opacity: 0.16;
   pointer-events: none;
   z-index: 0;
-  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.9) 100%);
-  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.9) 100%);
+}
+
+.catalog-header-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--bg-card) 0%, transparent 72%);
 }
 
 .catalog-header > *:not(.catalog-header-bg) {
@@ -1606,7 +1609,7 @@ input:focus, select:focus, textarea:focus {
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  contain: layout style;
+  contain: layout style paint;
   transition: border-color 0.14s ease, transform 0.14s ease;
 }
 
@@ -1850,8 +1853,8 @@ input:focus, select:focus, textarea:focus {
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.55fr) auto;
   align-items: center;
   gap: 16px;
-  contain: layout style;
-  transition: border-color 0.15s var(--ease), background 0.15s var(--ease), transform 0.14s var(--ease);
+  contain: layout style paint;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .fav-row:hover {
@@ -2122,7 +2125,7 @@ input[data-stat]::-webkit-outer-spin-button {
   flex-direction: column;
   gap: 18px;
   overflow: hidden;
-  box-shadow: var(--shadow-md);
+  contain: layout style paint;
 }
 
 .char-page-hero[data-char-game="genshin"] {
@@ -2308,7 +2311,6 @@ input[data-stat]::-webkit-outer-spin-button {
   padding: 3px;
   border-radius: 16px;
   background: linear-gradient(135deg, var(--game-accent, #818cf8), var(--game-accent-2, #d8b268));
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), 0 0 22px -6px var(--game-glow, rgba(99, 102, 241, 0.35));
   flex-shrink: 0;
 }
 
@@ -2542,8 +2544,10 @@ input[data-stat]::-webkit-outer-spin-button {
   border-radius: 14px;
   background: var(--bg-elev);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.48);
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.32);
   overflow-x: auto;
+  contain: layout style;
+  transform: translateZ(0);
 }
 
 .tab-btn {
@@ -2597,6 +2601,7 @@ input[data-stat]::-webkit-outer-spin-button {
   border-radius: var(--radius);
   padding: 15px;
   min-width: 0;
+  contain: layout style paint;
 }
 
 .guide-grid > .guide-box:last-child:nth-child(odd) {
@@ -2693,7 +2698,7 @@ input[data-stat]::-webkit-outer-spin-button {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: var(--shadow-sm);
+  contain: layout style paint;
 }
 
 .team-card.team-type-f2p {
@@ -3593,7 +3598,7 @@ input[data-stat]::-webkit-outer-spin-button {
 
 /* RIGHT COLUMN: MODERN RANK PANEL */
 .rank-panel {
-  background: linear-gradient(180deg, var(--bg-card), var(--bg-elev));
+  background: var(--bg-card);
   border: 1px solid var(--border-strong);
   border-top: 3px solid var(--theme-accent, var(--primary));
   border-radius: var(--radius-lg);
@@ -3604,7 +3609,8 @@ input[data-stat]::-webkit-outer-spin-button {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: var(--shadow-md);
+  contain: layout style;
+  transform: translateZ(0);
 }
 
 .rank-hero-modern {
@@ -3706,8 +3712,7 @@ input[data-stat]::-webkit-outer-spin-button {
   fill: none;
   stroke-width: 8;
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.35s ease, stroke 0.25s ease;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rank-accent, #6366f1) 55%, transparent));
+  transition: stroke-dashoffset 0.25s ease, stroke 0.2s ease;
 }
 
 .rank-ring-center {

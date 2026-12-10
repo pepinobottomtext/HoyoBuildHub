@@ -6,6 +6,11 @@ if (process.platform === 'linux') {
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
 }
 
+const isBetaMode = process.env.HOYO_BETA_MODE === '1';
+if (isBetaMode) {
+  app.setName('hoyo-build-hub-beta');
+}
+
 let mainWindow = null;
 let httpServer = null;
 
@@ -25,14 +30,21 @@ function getBundleRoot() {
   if (app.isPackaged) {
     return path.join(process.resourcesPath, 'app.asar.unpacked', 'app-bundle');
   }
+  if (process.env.HOYO_DEV_ROOT) {
+    return process.env.HOYO_DEV_ROOT;
+  }
   return path.join(__dirname, 'app-bundle');
 }
 
 async function startLocalBackend() {
   const bundleRoot = getBundleRoot();
   // Set data directory & app version BEFORE importing store.js / updater.js / index.js
-  process.env.HOYO_DATA_DIR = path.join(app.getPath('userData'), 'data');
-  process.env.HOYO_SEED_CACHE = path.join(bundleRoot, 'seed', 'synced-characters.json');
+  if (!process.env.HOYO_DATA_DIR) {
+    process.env.HOYO_DATA_DIR = path.join(app.getPath('userData'), 'data');
+  }
+  if (!process.env.HOYO_SEED_CACHE) {
+    process.env.HOYO_SEED_CACHE = path.join(bundleRoot, 'seed', 'synced-characters.json');
+  }
   process.env.HOYO_APP_VERSION = app.getVersion();
   if (process.env.APPIMAGE) {
     process.env.HOYO_APPIMAGE = process.env.APPIMAGE;
@@ -64,7 +76,7 @@ function createWindow(appUrl) {
     height: 880,
     minWidth: 980,
     minHeight: 680,
-    title: 'HoYo Build Hub',
+    title: isBetaMode ? 'HoYo Build Hub Beta' : 'HoYo Build Hub',
     backgroundColor: '#0b0e17',
     icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     show: false,

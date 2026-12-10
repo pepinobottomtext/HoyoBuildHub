@@ -86,6 +86,7 @@ const state = {
   draftBuild: null,
   piecesEditMode: false,
   enkaResponse: null,
+  _homeDirty: true,
   update: {
     state: 'idle',
     currentVersion: '1.0.0',
@@ -164,6 +165,21 @@ async function api(url, options = {}) {
   return data;
 }
 
+const _evalCache = new WeakMap();
+function getCachedEval(ch, build) {
+  if (!ch || !build) return null;
+  let byChar = _evalCache.get(build);
+  if (!byChar) {
+    byChar = new Map();
+    _evalCache.set(build, byChar);
+  }
+  const key = `${ch.id}:${ch.role || ''}`;
+  if (byChar.has(key)) return byChar.get(key);
+  const res = evaluateBuild(ch, build);
+  byChar.set(key, res);
+  return res;
+}
+
 function switchView(viewName) {
   if (viewName !== 'character' && state.activeView === 'character') {
     state.modalCharId = null;
@@ -180,7 +196,7 @@ function switchView(viewName) {
   } else {
     applyActiveGameTheme(null);
   }
-  if (viewName === 'home' && state.characters.length) {
+  if (viewName === 'home' && state._homeDirty && state.characters.length) {
     renderHome();
   }
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
@@ -427,7 +443,10 @@ function syncEnkaUidInput() {
 
 function renderAll() {
   $('#favCountBadge').textContent = state.userData.favorites.length;
-  renderHome();
+  state._homeDirty = true;
+  if (state.activeView === 'home' || !$('#gameHubGrid').children.length) {
+    renderHome();
+  }
   if (state.selectedGame) {
     populateElementDropdown();
     renderCatalog();
@@ -455,6 +474,7 @@ function recordRecentChar(charId) {
     const prev = getRecentCharIds().filter((id) => id !== charId);
     const next = [charId, ...prev].slice(0, 6);
     localStorage.setItem(RECENT_CHARS_STORAGE_KEY, JSON.stringify(next));
+    state._homeDirty = true;
   } catch {
     // Ignore storage quota errors
   }
@@ -463,6 +483,7 @@ function recordRecentChar(charId) {
 function clearRecentChars() {
   try {
     localStorage.removeItem(RECENT_CHARS_STORAGE_KEY);
+    state._homeDirty = true;
   } catch {
     // Ignore
   }
@@ -472,9 +493,10 @@ function clearRecentChars() {
 // VIEW 1: GAME SELECTOR HOME (COMMAND CENTER + RECENT + TOP BUILDS)
 // =========================================================================
 function renderHome() {
+  state._homeDirty = false;
   const ratedEntries = state.characters
     .filter((c) => Boolean(state.userData.builds[c.id]))
-    .map((ch) => ({ ch, build: state.userData.builds[ch.id], evalRes: evaluateBuild(ch, state.userData.builds[ch.id]) }))
+    .map((ch) => ({ ch, build: state.userData.builds[ch.id], evalRes: getCachedEval(ch, state.userData.builds[ch.id]) }))
     .sort((a, b) => b.evalRes.score - a.evalRes.score);
 
   const totalChars = state.characters.length;
@@ -899,7 +921,7 @@ function renderCatalog() {
   grid.innerHTML = filtered.map((ch) => {
     const isFav = state.userData.favorites.includes(ch.id);
     const savedBuild = state.userData.builds[ch.id];
-    const evalRes = savedBuild ? evaluateBuild(ch, savedBuild) : null;
+    const evalRes = savedBuild ? getCachedEval(ch, savedBuild) : null;
     const bisWeapon = ch.build?.weapons?.[0]?.name || null;
     const bisSet = ch.build?.sets?.[0]?.name || null;
 
@@ -963,7 +985,7 @@ function renderFavorites() {
 
   const evaluated = favChars.map((ch) => {
     const b = state.userData.builds[ch.id];
-    return { ch, build: b || null, evalRes: b ? evaluateBuild(ch, b) : null };
+    return { ch, build: b || null, evalRes: b ? getCachedEval(ch, b) : null };
   });
 
   const builtOnly = evaluated.filter((x) => x.evalRes);
@@ -3849,9 +3871,11 @@ function initEvents() {
   const favSearchInput = $('#favSearchInput');
   const favSearchClearBtn = $('#favSearchClearBtn');
   if (favSearchInput) {
+    let favSearchTimer = null;
     favSearchInput.addEventListener('input', (e) => {
       state.favFilter.search = e.target.value;
-      renderFavorites();
+      clearTimeout(favSearchTimer);
+      favSearchTimer = setTimeout(() => renderFavorites(), 60);
     });
     favSearchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && favSearchInput.value) {
