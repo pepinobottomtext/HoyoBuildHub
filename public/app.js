@@ -4,7 +4,7 @@ const GAME_CARDS_INFO = [
   {
     id: 'hsr',
     tag: 'Astral Express · Turn-Based RPG',
-    themeLabel: 'Violet & Blue',
+    themeLabel: 'Astral Tech',
     desc: 'Light Cones, Cavern Relics, Planar Ornaments, SPD breakpoints, and endgame teams.',
     banner: '/banners/hsr.webp',
     featuredIds: ['hsr-acheron', 'hsr-castorice', 'hsr-the-herta', 'hsr-feixiao', 'hsr-sunday'],
@@ -15,7 +15,7 @@ const GAME_CARDS_INFO = [
   {
     id: 'zzz',
     tag: 'New Eridu · Action RPG',
-    themeLabel: 'Orange & Amber',
+    themeLabel: 'Urban Street',
     desc: 'W-Engines, 4pc + 2pc Drive Discs, Anomaly / Impact / DEF / CRIT targets, and squad comps.',
     banner: '/banners/zzz.webp',
     featuredIds: ['zzz-miyabi', 'zzz-sunbringer', 'zzz-astra-yao', 'zzz-jane-doe', 'zzz-yixuan'],
@@ -26,7 +26,7 @@ const GAME_CARDS_INFO = [
   {
     id: 'genshin',
     tag: 'Teyvat · Open World RPG',
-    themeLabel: 'Cyan & Teal',
+    themeLabel: 'Celestial Fantasy',
     desc: '5★ & 4★ Weapons, Artifact Sets, multi-role builds, ER/EM thresholds, and Abyss teams.',
     banner: '/banners/genshin.webp',
     featuredIds: ['gi-arlecchino', 'gi-furina', 'gi-mavuika', 'gi-neuvillette', 'gi-citlali'],

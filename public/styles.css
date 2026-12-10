@@ -253,8 +253,19 @@ a:hover {
   top: 10px;
   z-index: 40;
   box-shadow: var(--shadow-sm);
-  contain: layout style;
+  contain: style;
   transform: translateZ(0);
+}
+
+.topbar::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  right: -12px;
+  height: 12px;
+  background: var(--bg);
+  pointer-events: none;
 }
 
 :root[data-game-theme="genshin"] .topbar {
@@ -515,11 +526,13 @@ a:hover {
 
 .home-search-wrap .search-icon {
   position: absolute;
-  left: 15px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--muted);
-  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
 }
 
@@ -585,6 +598,11 @@ a:hover {
   background: var(--theme-accent-soft);
   border-color: var(--theme-accent-border);
   color: #fff;
+}
+
+.hero-quick-pill svg {
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .home-search-results {
