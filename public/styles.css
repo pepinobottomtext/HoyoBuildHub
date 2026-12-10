@@ -235,7 +235,7 @@ a:hover {
   max-width: 1640px;
   width: 100%;
   margin: 0 auto;
-  padding: 14px clamp(16px, 2.2vw, 36px) 52px;
+  padding: 0 clamp(16px, 2.2vw, 36px) 52px;
 }
 
 /* TOPBAR */
@@ -248,24 +248,14 @@ a:hover {
   padding: 10px 16px;
   background: var(--bg-elev);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-top: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   position: sticky;
-  top: 10px;
+  top: 0;
   z-index: 40;
   box-shadow: var(--shadow-sm);
-  contain: style;
+  contain: layout style;
   transform: translateZ(0);
-}
-
-.topbar::before {
-  content: '';
-  position: absolute;
-  top: -12px;
-  left: -12px;
-  right: -12px;
-  height: 12px;
-  background: var(--bg);
-  pointer-events: none;
 }
 
 :root[data-game-theme="genshin"] .topbar {
@@ -2779,7 +2769,7 @@ input[data-stat]::-webkit-outer-spin-button {
 
 .char-page-tabs {
   position: sticky;
-  top: 74px;
+  top: 64px;
   z-index: 35;
   display: flex;
   align-items: center;
