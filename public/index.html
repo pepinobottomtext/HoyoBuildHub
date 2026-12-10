@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261210a" />
+  <link rel="stylesheet" href="/styles.css?v=20261210e" />
 </head>
 <body>
   <div class="app-shell">
@@ -31,15 +31,23 @@
       <!-- VIEW 1: GAME SELECTOR HOME -->
       <section id="view-home" class="view active">
         <div class="home-hero">
-          <h2>Choose Your Game</h2>
-          <p class="muted">
-            Select a title to browse the full character roster, inspect recommended builds & teams, and rate your own builds from <strong>B to SSS+</strong>.
-          </p>
+          <div class="home-hero-copy">
+            <span class="home-eyebrow">✦ HoYoverse Build &amp; Ranking Companion</span>
+            <h2>Choose Your Game</h2>
+            <p class="muted">
+              Explore verified builds &amp; teams across all 3 titles, import via Enka UID or offline OCR, and rate your characters from <strong>B to SSS+</strong>.
+            </p>
+          </div>
+          <div class="home-search-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="search" id="homeGlobalSearch" autocomplete="off" placeholder="Quick jump to any character across HSR, ZZZ & Genshin..." />
+            <div class="home-search-results hidden" id="homeSearchResults"></div>
+          </div>
         </div>
 
         <div class="game-hub-grid" id="gameHubGrid"></div>
 
-        <div class="home-quick-strip" id="homeQuickStrip"></div>
+        <div class="home-lower-section" id="homeQuickStrip"></div>
       </section>
 
       <!-- VIEW 2: SINGLE-GAME CHARACTER CATALOG -->
@@ -220,25 +228,25 @@
           </div>
         </div>
       </section>
-    </main>
-  </div>
 
-  <!-- CHARACTER DETAIL & BUILD EVALUATOR MODAL -->
-  <div id="charModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-dialog">
-      <div class="modal-header" id="modalHeader"></div>
-      <div class="modal-tabs" id="modalTabs">
-        <button class="tab-btn active" data-tab="guide">Build Guide</button>
-        <button class="tab-btn" data-tab="teams">Recommended Teams</button>
-        <button class="tab-btn" data-tab="mybuild">My Build & Ranking (B → SSS+)</button>
-        <button class="tab-btn" data-tab="pieces" id="piecesTabBtn">Artifacts & Substat Roll Map</button>
-      </div>
-      <div class="modal-body" id="modalBody"></div>
-    </div>
+      <!-- VIEW 5: DEDICATED CHARACTER PAGE -->
+      <section id="view-character" class="view">
+        <div class="char-page-shell" id="charPageShell">
+          <div class="char-page-hero" id="modalHeader"></div>
+          <div class="char-page-tabs" id="modalTabs">
+            <button type="button" class="tab-btn active" data-tab="guide">Build Guide</button>
+            <button type="button" class="tab-btn" data-tab="teams">Recommended Teams</button>
+            <button type="button" class="tab-btn" data-tab="mybuild">My Build & Ranking (B → SSS+)</button>
+            <button type="button" class="tab-btn" data-tab="pieces" id="piecesTabBtn">Artifacts & Substat Roll Map</button>
+          </div>
+          <div class="char-page-body" id="modalBody"></div>
+        </div>
+      </section>
+    </main>
   </div>
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261210a"></script>
+  <script type="module" src="/app.js?v=20261210e"></script>
 </body>
 </html>

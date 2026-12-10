@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>All-in-one desktop companion for Honkai: Star Rail, Zenless Zone Zero, and Genshin Impact</strong><br />
-  Verified community build guides, complete recommended teams, Enka.Network UID import, offline OCR stat capture, artifact/relic/disc roll analysis, and live <strong>B → SSS+</strong> build rating.
+  Verified community build guides, recommended teams with character substitutes, dedicated character pages, Enka.Network UID import, offline OCR stat capture, artifact/relic/disc roll analysis, and live <strong>B → SSS+</strong> build rating.
 </p>
 
 <p align="center">
@@ -20,92 +20,100 @@
 
 ## What is HoYo Build Hub?
 
-**HoYo Build Hub** is a standalone desktop application that brings together build guides, team compositions, and personal build evaluation for all three major HoYoverse titles in a single clean, fast interface:
+**HoYo Build Hub** is a standalone desktop application that unifies build guides, team compositions, substitutes, and personal build evaluation for all three major HoYoverse titles in a single modern, fast interface:
 
 - **Honkai: Star Rail** — 94 characters (Light Cones, Cavern Relics, Planar Ornaments, SPD/stat breakpoints, and team comps)
 - **Zenless Zone Zero** — 65 agents (W-Engines, 4pc + 2pc Drive Discs, Anomaly / Impact / DEF / HP / CRIT scaling, and squad synergies)
 - **Genshin Impact** — 131 characters (5★ & 4★ Weapons, Artifact Sets, multi-role variants, talent priority, and Spiral Abyss teams)
 
-![Home Screen — Game Selection](docs/screenshots/01-home.png)
+![Home Screen — Game Hub, Global Quick-Search & Top Rated Builds](docs/screenshots/01-home.png)
 
 ---
 
 ## How It Works
 
-HoYo Build Hub is built to be **self-contained, private, and fast**:
+HoYo Build Hub is designed to be **self-contained, private, and effortless**:
 
-- **Zero Prerequisites:** Everything required to run the app is bundled directly inside the Windows installer and the Linux AppImage — no external runtimes, accounts, or sign-ins needed.
-- **Automatic Community Catalog Sync:** The character catalog ships pre-loaded out of the box and refreshes automatically in the background every 24 hours from verified open-source community datasets (plus a manual **Sync & Manage** button whenever a new patch drops).
-- **100% Local Data & Offline Icon Cache:** Your favorites, personal builds, and downloaded icons are stored locally on your machine. After initial loading, icons are cached on disk for instant startup and smooth offline browsing.
-- **No Cloud Tracking:** Your builds and UIDs never leave your computer except when you explicitly request your public showcase from [Enka.Network](https://enka.network).
+- **Zero Prerequisites:** Everything required to run the app is bundled directly inside the Windows installer and the Linux AppImage — no external runtimes, accounts, or logins required.
+- **Automatic Community Catalog Sync:** Ships pre-loaded with the full 290+ character roster and refreshes automatically in the background every 24 hours from verified open-source community datasets (plus an on-demand **Sync & Manage** button whenever a new patch releases).
+- **100% Local Storage & Offline Icon Cache:** Favorites, personal builds, and downloaded game icons are cached locally on disk for instant loading and smooth offline browsing.
+- **Private by Default:** Your builds stay on your machine. The only external personal request occurs when you explicitly fetch your public Character Showcase from [Enka.Network](https://enka.network).
 
 ---
 
 ## Features & How to Use
 
-### 1. Browse Games & Search the Full Roster
-Choose a game from the home screen to browse its complete character roster. Filter by **name, role, weapon, set, rarity (5★/4★ or S/A-Rank), element**, or toggle **Meta Guides Only**.
+### 1. Visual Game Hub & Instant Global Search
+From the **Home Page**, you can:
+- Jump straight to **any of the 290+ characters across all three games** using the global quick-search bar in the hero.
+- Pick a title card (**Honkai: Star Rail**, **Zenless Zone Zero**, or **Genshin Impact**) to browse its complete catalog.
+- Open your **Top Rated Builds** in one click or launch **Enka UID Import**, **Favorites & Ranking**, and **Sync & Backup** from the quick-action dock.
+
+### 2. Browse & Filter the Full Roster
+Inside each game catalog, filter by **name, role, weapon, set, rarity (5★/4★ or S/A-Rank), element**, or toggle **Meta Guides Only**.
 
 ![Character Catalog Grid](docs/screenshots/02-catalog.png)
 
-### 2. Inspect Verified Build Guides
-Click any character card to open their **Build Guide**, including:
-- Ranked **Best Weapons / Light Cones / W-Engines** and **Best Artifact / Relic / Drive Disc Sets** (including conditional notes and multi-build role tabs).
-- Recommended **Main Stats**, **Substat Priority**, **Endgame Stat Targets**, **Skill/Talent Priority** with icons, and **Mechanic Tips**.
+### 3. Dedicated Character Page & Verified Build Guides
+Click any character to open their full-width **Character Page** with smart navigation (`← Back to ...`, clickable breadcrumbs, teammate history stack, saved rank pill, and sticky tabs):
+- Ranked **Best Weapons / Light Cones / W-Engines** and **Best Artifact / Relic / Drive Disc Sets** with icons, conditional options, and multi-role build switchers.
+- Recommended **Main Stats**, **Substat Priority**, **Endgame Stat Targets**, **Skill/Talent Priority** with skill icons, and **Mechanic Tips**.
 
-![Build Guide Modal](docs/screenshots/03-build-guide.png)
+![Dedicated Character Page — Build Guide](docs/screenshots/03-build-guide.png)
 
-### 3. Explore Recommended Teams (Meta & F2P)
-Switch to the **Recommended Teams** tab to view kit-accurate **Meta** and **F2P** teams for every single character in all three games. Every teammate pill is clickable (`↗`) to jump straight to that character's build guide.
+### 4. Recommended Teams with Icons & Kit-Accurate Substitutes
+Switch to **Recommended Teams** to view **Meta** and **F2P** teams for every single character across all three games:
+- Each slot displays the teammate's portrait icon, name, element, and direct guide link (`↗`).
+- Every teammate slot includes **kit-accurate substitutes** that respect strict team rules (e.g., Nilou Bloom Hydro/Dendro-only, Chevreuse Overload Pyro/Electro-only, Skirk/Escoffier Freeze Cryo/Hydro-only, Acheron Nihility, Varka Hexerei).
+- Click any slot's preview pill (e.g. `⇄ Zhongli +2`) or the card's **`⇄ Substitutes`** button to inspect all alternatives with clickable portraits.
 
-![Recommended Teams Tab](docs/screenshots/04-teams.png)
+![Recommended Teams with Character Icons & Substitutes](docs/screenshots/04-teams.png)
 
-### 4. Rate Your Build Live (`B → SSS+`)
-Open **My Build & Ranking (B → SSS+)** to compare your own character against recommended endgame benchmarks in real time. You can freely select **any** equippable weapon or set (including off-meta builds) and fill in your stats in three ways:
+### 5. Modern Live Build Rating (`B → SSS+`)
+Open **My Build & Ranking (B → SSS+)** to evaluate your build against endgame targets in real time:
+- **Circular SVG Rank Gauge** (`B → SSS+` + Excellence Bonus), live equipped gear preview pills, 2×2 **Pillar Breakdown Cards** (`Weapon`, `Equipped Sets`, `Main Stats`, `Target Stats`), and target comparison bars with minimum-threshold markers.
+- **Quick-Pick Main Stat Chips** and live equipment icons — freely select any equippable weapon or set in the game (including off-meta builds).
+- Fill in your stats in three ways:
+  1. **Enka.Network UID Import:** Open **UID Import (Enka)**, choose your game, enter your public UID, and import showcased characters — including final stats and individual gear piece rolls — in one click.
+  2. **Local Offline OCR:** Click **Area**, **Full**, **Clipboard**, or **Upload** (or press `Ctrl+V`) in the compact OCR toolbar to read stats straight from an in-game screenshot.
+  3. **Guided Manual Entry:** Enter or fine-tune level, constellation/eidolon/mindscape, gear, main stats, and final stats directly.
 
-1. **Enka.Network UID Import:** Open the top **UID Import (Enka)** tab, pick your game, enter your in-game UID (with your Character Showcase set to public), and import all showcased characters — including final stats and individual gear pieces — in one click.
-2. **Local Offline OCR (Screen Reader):** Click **Select Screen Area**, **Full Screen**, **Read Clipboard**, or **Upload Screenshot** (or press `Ctrl+V`) to automatically read stats from an in-game screenshot.
-3. **Guided Manual Entry:** Enter or tweak your level, constellation/eidolon/mindscape, weapon, sets, main stats, and final stats directly.
+![Modern Live Build Rating B to SSS+](docs/screenshots/05-build-rating.png)
 
-Click **Save Build to Favorites** to track your entire roster in **Favorites & Ranking**.
-
-![Live Build Rating B to SSS+](docs/screenshots/05-build-rating.png)
-
-### 5. Analyze & Edit Individual Artifact / Relic / Drive Disc Rolls
+### 6. Artifacts / Relics / Drive Discs & Substat Roll Map
 Open the **Artifacts / Relics / Drive Discs & Substat Roll Map** tab to inspect:
 - **Priority Substat Rolls**, **Total Substat CRIT Value (CV)**, **Average Piece Grade**, and your **Biggest Upgrade Slot**.
-- **Substat Roll Distribution** chart breaking down priority vs. unused rolls across all equipped pieces.
-- **Where to Improve First** actionable recommendations.
-- **Manual Piece & Roll Editor (`Edit Artifacts & Rolls`):** Add, edit, or adjust individual pieces and substat roll counts (`1r–6r` steppers) even without using Enka.Network.
+- **Substat Roll Distribution** chart breaking down priority, minor, and unused rolls across all equipped pieces.
+- **Where to Improve First** actionable advice and a full **Manual Piece & Roll Editor (`Edit Artifacts & Rolls`)** with `1r–6r` steppers.
 
 ![Artifacts and Substat Roll Map](docs/screenshots/06-artifact-rolls.png)
 
-### 6. Backup & Sync Anytime
-Use **Sync & Manage** in the top navigation bar to trigger an on-demand catalog sync, add custom personal guides, or **Export / Import** a JSON backup of all your favorites and builds.
+### 7. Backup & On-Demand Sync
+Open **Sync & Manage** to refresh community datasets on demand, add custom personal guides, or **Export / Import** a JSON backup of all your favorites and builds.
 
 ---
 
 ## Installation
 
-Download the latest release for your operating system from the **[Releases](https://github.com/marcopmartino-ved/HoyoBuildHub/releases/latest)** page.
+Download the latest release for your operating system from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
 
 ### Windows (Windows 10 / 11 — 64-bit)
 
-1. Download **`HoYo-Build-Hub-Setup-1.0.0.exe`** from the **[Releases](https://github.com/marcopmartino-ved/HoyoBuildHub/releases/latest)** page.
+1. Download **`HoYo-Build-Hub-Setup-1.0.0.exe`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
 2. Double-click the installer to launch the setup wizard.
-   - *Note:* Because this is an independent open-source app without a paid code-signing certificate, **Windows SmartScreen** may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** to continue.
-3. Choose your preferred installation folder and complete the setup. Shortcuts are created automatically in the **Start Menu** and on the **Desktop**.
-4. Launch **HoYo Build Hub** — everything works immediately with no extra installations required.
+   - *Note:* Because this is an independent open-source app without a commercial code-signing certificate, **Windows SmartScreen** may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** to proceed.
+3. Choose your preferred installation folder and finish the setup. Shortcuts are created automatically in the **Start Menu** and on the **Desktop**.
+4. Launch **HoYo Build Hub** — everything works immediately with zero extra installations.
 
 **Windows Notes:**
-- **User Data Location:** `%APPDATA%\HoYo Build Hub\data` (preserved automatically if you uninstall or update).
+- **User Data Location:** `%APPDATA%\HoYo Build Hub\data` (preserved automatically across updates or uninstalls).
 - **Offline OCR:** Uses Windows 10/11 built-in OCR and Snipping Tool (`Win+Shift+S`) out of the box.
 
 ---
 
 ### Linux (x86_64 — AppImage)
 
-1. Download **`HoYo-Build-Hub-1.0.0-x86_64.AppImage`** from the **[Releases](https://github.com/marcopmartino-ved/HoyoBuildHub/releases/latest)** page.
+1. Download **`HoYo-Build-Hub-1.0.0-x86_64.AppImage`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
 2. Make the file executable:
    - **Via File Manager:** Right-click the `.AppImage` → **Properties → Permissions** → check **Allow executing file as program**.
    - **Via Terminal:**
@@ -117,7 +125,7 @@ Download the latest release for your operating system from the **[Releases](http
 
 **Linux Notes:**
 - **Display Server:** Automatically supports both **Wayland** (Hyprland, Sway, GNOME, KDE Plasma) and **X11**.
-- **FUSE:** AppImages require `fuse2` (`libfuse2` / `fuse2`). On distros without FUSE2, you can run with `--appimage-extract-and-run`.
+- **FUSE:** AppImages require `fuse2` (`libfuse2` / `fuse2`). On distros without FUSE2, launch with `--appimage-extract-and-run`.
 - **User Data Location:** `~/.config/hoyo-build-hub-desktop/data`.
 - **Optional Screen OCR Packages:** Enka UID Import, Manual Entry, and Clipboard/File inputs work out of the box. For in-app screen-area capture & local OCR on Linux, install `tesseract`, `python-pillow`, `python-numpy`, plus `grim` & `slurp` (Hyprland/wlroots) or `spectacle` (KDE Plasma).
 

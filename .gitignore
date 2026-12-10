@@ -1,7 +1,8 @@
-# Personal user data, local desktop launcher & runtime caches
+# Personal user data, local backups, desktop launcher & runtime caches
 data/user-data.json
 data/launcher.log
 data/cache/
+backups/
 HoYoBuildHub.desktop
 
 # Desktop packaging dependencies & build outputs (upload installers to GitHub Releases)

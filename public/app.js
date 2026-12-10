@@ -3,24 +3,30 @@ import { GAME_META, evaluateBuild, evaluatePieces, scoreToRank } from '/shared/s
 const GAME_CARDS_INFO = [
   {
     id: 'hsr',
-    tag: 'Turn-Based RPG · Astral Express',
-    desc: 'BiS & F2P Light Cones, Cavern Relics, Planar Ornaments, SPD breakpoints, and MoC / Pure Fiction teams.',
+    tag: 'Astral Express · Turn-Based RPG',
+    desc: 'Light Cones, Cavern Relics, Planar Ornaments, SPD breakpoints, and endgame teams.',
+    banner: '/banners/hsr.webp',
+    featuredIds: ['hsr-acheron', 'hsr-castorice', 'hsr-the-herta', 'hsr-feixiao', 'hsr-sunday'],
     accent: '#eab308',
-    glow: 'rgba(234, 179, 8, 0.24)'
+    glow: 'rgba(234, 179, 8, 0.28)'
   },
   {
     id: 'zzz',
-    tag: 'Action RPG · New Eridu',
-    desc: 'W-Engines, 4pc + 2pc Drive Discs, Anomaly / Impact / DEF / HP / CRIT thresholds, and Bangboo synergies.',
+    tag: 'New Eridu · Action RPG',
+    desc: 'W-Engines, 4pc + 2pc Drive Discs, Anomaly / Impact / DEF / CRIT targets, and squad comps.',
+    banner: '/banners/zzz.webp',
+    featuredIds: ['zzz-miyabi', 'zzz-sunbringer', 'zzz-astra-yao', 'zzz-jane-doe', 'zzz-yixuan'],
     accent: '#a3e635',
-    glow: 'rgba(163, 230, 53, 0.22)'
+    glow: 'rgba(163, 230, 53, 0.25)'
   },
   {
     id: 'genshin',
-    tag: 'Open World · Teyvat',
-    desc: '5★ & 4★ Weapons, Artifact Sets, Energy Recharge, Elemental Mastery, and Spiral Abyss team comps.',
+    tag: 'Teyvat · Open World RPG',
+    desc: '5★ & 4★ Weapons, Artifact Sets, multi-role builds, ER/EM thresholds, and Abyss teams.',
+    banner: '/banners/genshin.webp',
+    featuredIds: ['gi-arlecchino', 'gi-furina', 'gi-mavuika', 'gi-neuvillette', 'gi-citlali'],
     accent: '#38bdf8',
-    glow: 'rgba(56, 189, 248, 0.24)'
+    glow: 'rgba(56, 189, 248, 0.28)'
   }
 ];
 
@@ -42,6 +48,9 @@ const state = {
   modalCharId: null,
   modalTab: 'guide',
   modalBuildIdx: 0,
+  charReturnView: 'home',
+  charReturnScrollY: 0,
+  charHistory: [],
   draftBuild: null,
   piecesEditMode: false,
   enkaResponse: null
@@ -109,10 +118,19 @@ async function api(url, options = {}) {
 }
 
 function switchView(viewName) {
+  if (viewName !== 'character' && state.activeView === 'character') {
+    state.modalCharId = null;
+    state.draftBuild = null;
+    state.piecesEditMode = false;
+    state.charHistory = [];
+  }
   state.activeView = viewName;
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
   $$('#mainNav .nav-btn').forEach((b) => {
-    const isMatch = b.dataset.view === viewName || (viewName === 'catalog' && b.dataset.view === 'home');
+    const effective = viewName === 'character' ? state.charReturnView : viewName;
+    const isMatch =
+      b.dataset.view === effective ||
+      (effective === 'catalog' && b.dataset.view === 'home');
     b.classList.toggle('active', isMatch);
   });
 }
@@ -206,6 +224,9 @@ function renderItemThumbHtml({ icon = '', fallback = '✦', rarity = 0, size = '
 }
 
 function renderWeaponThumbHtml(game, name, size = '') {
+  if (!String(name || '').trim()) {
+    return `<span class="item-thumb ${size ? `item-thumb-${size}` : ''} item-thumb-empty" title="None equipped">—</span>`;
+  }
   const meta = findWeaponMeta(game, name);
   return renderItemThumbHtml({
     icon: meta?.icon || '',
@@ -217,7 +238,10 @@ function renderWeaponThumbHtml(game, name, size = '') {
 }
 
 function renderSetThumbHtml(game, rawName, size = '') {
-  const str = String(rawName || '');
+  const str = String(rawName || '').trim();
+  if (!str) {
+    return `<span class="item-thumb ${size ? `item-thumb-${size}` : ''} item-thumb-empty" title="Optional / None">—</span>`;
+  }
   // Handle 2pc + 2pc combinations with dual stacked thumbnails
   if (str.includes('+') && !str.startsWith('Choose ')) {
     const parts = str.split('+').map((p) => p.trim()).filter(Boolean);
@@ -354,7 +378,7 @@ function renderAll() {
 }
 
 // =========================================================================
-// VIEW 1: GAME SELECTOR HOME (3 BIG BUTTONS)
+// VIEW 1: GAME SELECTOR HOME (VISUAL HUB + GLOBAL SEARCH + TOP BUILDS)
 // =========================================================================
 function renderHome() {
   const grid = $('#gameHubGrid');
@@ -362,58 +386,227 @@ function renderHome() {
     const gm = GAME_META[info.id];
     const chars = state.characters.filter((c) => c.game === info.id);
     const curatedCount = chars.filter((c) => c.hasGuide).length;
-    const favCount = chars.filter((c) => state.userData.favorites.includes(c.id)).length;
-    const builtCount = chars.filter((c) => Boolean(state.userData.builds[c.id])).length;
+    const favChars = chars.filter((c) => state.userData.favorites.includes(c.id));
+    const builtChars = chars.filter((c) => Boolean(state.userData.builds[c.id]));
+
+    // Showcase 5 portraits per game: user's built/favorite units first, then iconic T0 roster icons
+    const showcase = [];
+    const seen = new Set();
+    const pushChar = (c) => {
+      if (!c || !c.icon || seen.has(c.id) || showcase.length >= 5) return;
+      seen.add(c.id);
+      showcase.push(c);
+    };
+    for (const c of builtChars) pushChar(c);
+    for (const c of favChars) pushChar(c);
+    for (const fid of info.featuredIds || []) {
+      pushChar(chars.find((c) => c.id === fid));
+    }
+    for (const c of chars) {
+      if (c.rarity === 5) pushChar(c);
+    }
+
+    const avatarStripHtml = showcase.map((c) => `
+      <span class="hub-roster-avatar rarity-${c.rarity || 5}" title="${esc(c.name)}">
+        <img src="${esc(proxyImgUrl(c.icon))}" alt="${esc(c.name)}" width="36" height="36" decoding="async" onerror="this.remove()" />
+      </span>
+    `).join('');
 
     return `
       <button type="button" class="game-hub-card" data-open-game="${info.id}" style="--game-accent:${info.accent};--game-glow:${info.glow}">
-        <span class="hub-badge">✦ ${esc(info.tag)}</span>
-        <h3 class="hub-title">${esc(gm.name)}</h3>
-        <p class="hub-desc">${esc(info.desc)}</p>
-
-        <div class="hub-stats">
-          <div>
-            <div class="hub-stat-num">${chars.length}</div>
-            <div class="hub-stat-lbl">Characters</div>
-          </div>
-          <div>
-            <div class="hub-stat-num">${curatedCount}</div>
-            <div class="hub-stat-lbl">Verified Guides</div>
-          </div>
-          <div>
-            <div class="hub-stat-num">${favCount}${builtCount ? ` <span style="font-size:0.78rem;color:var(--muted)">(${builtCount}★)</span>` : ''}</div>
-            <div class="hub-stat-lbl">Favorites</div>
-          </div>
+        <div class="hub-banner">
+          <img class="hub-banner-img" src="${esc(info.banner)}" alt="${esc(gm.name)}" decoding="async" />
+          <div class="hub-banner-overlay"></div>
+          <span class="hub-badge">✦ ${esc(info.tag)}</span>
+          <div class="hub-roster-strip">${avatarStripHtml}</div>
         </div>
 
-        <div class="hub-cta">
-          <span>Browse all characters</span>
-          <span>→</span>
+        <div class="hub-body">
+          <h3 class="hub-title">${esc(gm.name)}</h3>
+          <p class="hub-desc">${esc(info.desc)}</p>
+
+          <div class="hub-stats">
+            <div class="hub-stat-cell">
+              <div class="hub-stat-num">${chars.length}</div>
+              <div class="hub-stat-lbl">Roster</div>
+            </div>
+            <div class="hub-stat-cell">
+              <div class="hub-stat-num">${curatedCount}</div>
+              <div class="hub-stat-lbl">Guides</div>
+            </div>
+            <div class="hub-stat-cell">
+              <div class="hub-stat-num">${builtChars.length || favChars.length}</div>
+              <div class="hub-stat-lbl">${builtChars.length ? 'Rated' : 'Favorites'}</div>
+            </div>
+          </div>
+
+          <div class="hub-cta">
+            <span>Explore ${esc(gm.shortName)} roster</span>
+            <span class="hub-cta-arrow">→</span>
+          </div>
         </div>
       </button>
     `;
   }).join('');
 
+  // Top Rated Builds spotlight (falls back to Featured Meta characters if user has 0 saved builds)
+  const ratedEntries = state.characters
+    .filter((c) => Boolean(state.userData.builds[c.id]))
+    .map((ch) => ({ ch, build: state.userData.builds[ch.id], evalRes: evaluateBuild(ch, state.userData.builds[ch.id]) }))
+    .sort((a, b) => b.evalRes.score - a.evalRes.score);
+
+  const hasRated = ratedEntries.length > 0;
+  const spotlightCards = hasRated
+    ? ratedEntries.slice(0, 4).map(({ ch, build, evalRes }) => {
+        const gm = GAME_META[ch.game];
+        const info = GAME_CARDS_INFO.find((g) => g.id === ch.game);
+        return `
+          <button type="button" class="home-spot-card" data-open-build="${esc(ch.id)}" style="--game-accent:${info?.accent || '#6366f1'}">
+            ${avatarHtml(ch, 44)}
+            <div class="home-spot-info">
+              <div class="home-spot-top">
+                <strong class="home-spot-name">${esc(ch.name)}</strong>
+                <span class="home-spot-game">${esc(gm.shortName)}</span>
+              </div>
+              <div class="home-spot-gear">
+                ${build.weapon ? renderWeaponThumbHtml(ch.game, build.weapon, 'xs') : ''}
+                <span>${esc(build.weapon || ch.role || '')}</span>
+              </div>
+            </div>
+            <div class="home-spot-rank">
+              <span class="home-spot-grade" style="color:${evalRes.rank.color}">${evalRes.rank.grade}</span>
+              <span class="home-spot-score">${evalRes.score}</span>
+            </div>
+          </button>
+        `;
+      }).join('')
+    : ['gi-arlecchino', 'hsr-acheron', 'zzz-miyabi', 'gi-neuvillette']
+        .map((id) => state.characters.find((c) => c.id === id))
+        .filter(Boolean)
+        .map((ch) => {
+          const gm = GAME_META[ch.game];
+          const info = GAME_CARDS_INFO.find((g) => g.id === ch.game);
+          const bisWep = ch.build?.weapons?.[0]?.name || '';
+          return `
+            <button type="button" class="home-spot-card" data-open-guide="${esc(ch.id)}" style="--game-accent:${info?.accent || '#6366f1'}">
+              ${avatarHtml(ch, 44)}
+              <div class="home-spot-info">
+                <div class="home-spot-top">
+                  <strong class="home-spot-name">${esc(ch.name)}</strong>
+                  <span class="home-spot-game">${esc(gm.shortName)}</span>
+                </div>
+                <div class="home-spot-gear">
+                  ${bisWep ? renderWeaponThumbHtml(ch.game, bisWep, 'xs') : ''}
+                  <span>${esc(bisWep || ch.role || '')}</span>
+                </div>
+              </div>
+              <div class="home-spot-rank">
+                <span class="badge badge-tier">${esc(ch.metaTier || 'Meta')}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
   const totalChars = state.characters.length;
-  const totalBuilt = Object.keys(state.userData.builds || {}).length;
+  const totalBuilt = ratedEntries.length;
+
   $('#homeQuickStrip').innerHTML = `
-    <div class="kpi-card">
-      <div class="kpi-label">Total Roster</div>
-      <div class="kpi-value">${totalChars} Units</div>
+    <div class="home-spotlight-panel">
+      <div class="home-panel-head">
+        <div class="home-panel-title">
+          <span class="eval-sec-dot dot-gold"></span>
+          <strong>${hasRated ? 'Your Top Rated Builds' : 'Featured Meta Characters'}</strong>
+          <span class="muted" style="font-size:0.78rem">${hasRated ? `${totalBuilt} rated across all games` : 'Click any character to inspect their guide'}</span>
+        </div>
+        ${hasRated ? `<button type="button" class="home-link-btn" data-go-view="favorites">View all Favorites (${state.userData.favorites.length}) →</button>` : ''}
+      </div>
+      <div class="home-spot-grid">
+        ${spotlightCards}
+      </div>
     </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Saved Favorites</div>
-      <div class="kpi-value">${state.userData.favorites.length}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Rated Builds (B → SSS+)</div>
-      <div class="kpi-value">${totalBuilt}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Local Server RAM</div>
-      <div class="kpi-value" style="font-size:1.25rem">${state.stats.memoryMB} MB</div>
+
+    <div class="home-actions-dock">
+      <button type="button" class="home-action-tile" data-go-view="enka">
+        <span class="home-action-ico ico-enka">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </span>
+        <div class="home-action-copy">
+          <strong>Import via Enka UID</strong>
+          <span>Auto-pull Showcase stats &amp; rolls</span>
+        </div>
+        <span class="home-action-arrow">→</span>
+      </button>
+
+      <button type="button" class="home-action-tile" data-go-view="favorites">
+        <span class="home-action-ico ico-fav">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </span>
+        <div class="home-action-copy">
+          <strong>Favorites &amp; Ranking</strong>
+          <span>${state.userData.favorites.length} saved · ${totalBuilt} rated (B → SSS+)</span>
+        </div>
+        <span class="home-action-arrow">→</span>
+      </button>
+
+      <button type="button" class="home-action-tile" data-go-view="manage">
+        <span class="home-action-ico ico-sync">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </span>
+        <div class="home-action-copy">
+          <strong>Sync &amp; Backup</strong>
+          <span>${totalChars} units · ${state.stats.memoryMB} MB RAM</span>
+        </div>
+        <span class="home-action-arrow">→</span>
+      </button>
     </div>
   `;
+}
+
+function renderHomeSearchResults(query) {
+  const box = $('#homeSearchResults');
+  if (!box) return;
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+
+  const matches = state.characters
+    .filter((c) => {
+      const hay = `${c.name} ${c.element} ${c.role || ''} ${GAME_META[c.game]?.name || ''}`.toLowerCase();
+      return hay.includes(q);
+    })
+    .sort((a, b) => {
+      const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+      const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+      if (aStarts !== bStarts) return aStarts - bStarts;
+      return (b.rarity || 0) - (a.rarity || 0) || a.name.localeCompare(b.name);
+    })
+    .slice(0, 8);
+
+  if (!matches.length) {
+    box.innerHTML = `<div class="home-search-empty">No character found for "${esc(query)}"</div>`;
+    box.classList.remove('hidden');
+    return;
+  }
+
+  box.innerHTML = matches.map((ch) => {
+    const gm = GAME_META[ch.game];
+    const ub = state.userData.builds[ch.id];
+    const ev = ub ? evaluateBuild(ch, ub) : null;
+    return `
+      <button type="button" class="home-search-item" data-jump-char="${esc(ch.id)}">
+        ${avatarHtml(ch, 34)}
+        <div class="home-search-item-info">
+          <strong>${esc(ch.name)}</strong>
+          <span class="muted">${esc(gm.shortName)} · ${esc(ch.element)}${ch.role ? ` · ${esc(ch.role)}` : ''}</span>
+        </div>
+        ${ev ? `<span class="rank-pill" style="color:${ev.rank.color};border-color:${ev.rank.color}55;font-size:0.74rem;padding:2px 8px">${ev.rank.grade}</span>` : `<span class="muted" style="font-size:0.75rem">Guide ↗</span>`}
+      </button>
+    `;
+  }).join('');
+  box.classList.remove('hidden');
 }
 
 // =========================================================================
@@ -678,11 +871,36 @@ function renderFavorites() {
 }
 
 // =========================================================================
-// CHARACTER MODAL (GUIDE / TEAMS / MY BUILD + LIVE RANKING)
+// VIEW 5: DEDICATED CHARACTER PAGE (GUIDE / TEAMS / MY BUILD / ROLL MAP)
 // =========================================================================
-function openModal(charId, tab = 'guide') {
+function getBackButtonLabel() {
+  if (state.charHistory.length > 0) {
+    const prev = state.charHistory[state.charHistory.length - 1];
+    const prevCh = state.characters.find((c) => c.id === prev.charId);
+    if (prevCh) return `Back to ${prevCh.name}`;
+  }
+  if (state.charReturnView === 'catalog' && state.selectedGame) {
+    return `Back to ${GAME_META[state.selectedGame]?.name || 'Catalog'}`;
+  }
+  if (state.charReturnView === 'favorites') return 'Back to Favorites';
+  if (state.charReturnView === 'enka') return 'Back to UID Import';
+  if (state.charReturnView === 'manage') return 'Back to Sync & Manage';
+  return 'Back to Home';
+}
+
+function openModal(charId, tab = 'guide', { isBack = false } = {}) {
   const ch = state.characters.find((c) => c.id === charId);
   if (!ch) return;
+
+  if (state.activeView !== 'character') {
+    state.charReturnView = state.activeView || 'home';
+    state.charReturnScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    state.charHistory = [];
+  } else if (!isBack && state.modalCharId && state.modalCharId !== charId) {
+    state.charHistory.push({ charId: state.modalCharId, tab: state.modalTab });
+    if (state.charHistory.length > 12) state.charHistory.shift();
+  }
+
   state.modalCharId = charId;
   state.modalTab = tab;
   state.modalBuildIdx = 0;
@@ -692,7 +910,8 @@ function openModal(charId, tab = 'guide') {
   renderModalHeader(ch);
   updateModalTabButtons();
   renderModalBody();
-  $('#charModal').classList.remove('hidden');
+  switchView('character');
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function getActiveCharVariant(ch) {
@@ -743,10 +962,18 @@ function renderNotesBlockHtml(notesArr, title = 'Additional Considerations') {
 }
 
 function closeModal() {
-  $('#charModal').classList.add('hidden');
-  state.modalCharId = null;
-  state.draftBuild = null;
-  state.piecesEditMode = false;
+  if (state.charHistory.length > 0) {
+    const prev = state.charHistory.pop();
+    openModal(prev.charId, prev.tab || 'guide', { isBack: true });
+    return;
+  }
+  const returnView =
+    state.charReturnView === 'catalog' && !state.selectedGame
+      ? 'home'
+      : state.charReturnView || 'home';
+  const savedY = state.charReturnScrollY || 0;
+  switchView(returnView);
+  window.scrollTo({ top: savedY, behavior: 'instant' });
 }
 
 function cloneOrEmptyBuild(ch, existing) {
@@ -777,41 +1004,83 @@ function getGearTabLabel(game) {
 
 function renderModalHeader(ch) {
   const gm = GAME_META[ch.game];
+  const cardInfo = GAME_CARDS_INFO.find((g) => g.id === ch.game);
   const isFav = state.userData.favorites.includes(ch.id);
   const prydwenUrl = `${gm.prydwenBase}${ch.prydwenSlug || ''}`;
+  const savedBuild = state.userData.builds[ch.id];
+  const savedEval = savedBuild ? evaluateBuild(ch, savedBuild) : null;
+  const rarityBadge = ch.game === 'zzz' ? (ch.rarity === 5 ? 'S-Rank' : 'A-Rank') : `${ch.rarity || 5}★`;
 
   const piecesTabBtn = $('#piecesTabBtn');
   if (piecesTabBtn) {
-    const pCount = state.draftBuild?.pieces?.length || state.userData.builds[ch.id]?.pieces?.length || 0;
+    const pCount = state.draftBuild?.pieces?.length || savedBuild?.pieces?.length || 0;
     piecesTabBtn.textContent = pCount ? `${getGearTabLabel(ch.game)} (${pCount})` : getGearTabLabel(ch.game);
   }
 
-  $('#modalHeader').innerHTML = `
-    <div class="char-identity" style="gap:14px">
-      ${avatarHtml(ch, 54)}
-      <div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <h2 style="margin:0;font-size:1.3rem">${esc(ch.name)}</h2>
+  const headerEl = $('#modalHeader');
+  headerEl.style.setProperty('--game-accent', cardInfo?.accent || gm.accent || '#6366f1');
+  headerEl.style.setProperty('--game-glow', cardInfo?.glow || 'rgba(99, 102, 241, 0.22)');
+
+  headerEl.innerHTML = `
+    <div class="char-page-navrow">
+      <div class="char-page-nav-left">
+        <button type="button" class="btn btn-secondary btn-sm char-back-btn" id="closeModalBtn">
+          ← ${esc(getBackButtonLabel())}
+        </button>
+        <div class="char-breadcrumb">
+          <button type="button" class="crumb-link" data-go-view="home">Home</button>
+          <span class="crumb-sep">›</span>
+          <button type="button" class="crumb-link" data-open-game="${esc(ch.game)}">${esc(gm.name)}</button>
+          <span class="crumb-sep">›</span>
+          <span class="crumb-current">${esc(ch.name)}</span>
+        </div>
+      </div>
+
+      <div class="char-page-nav-right">
+        ${savedEval ? `
+          <button type="button" class="char-header-rank-btn" data-switch-char-tab="mybuild" title="Jump to My Build & Ranking" style="border-color:${savedEval.rank.color}66">
+            <span class="muted" style="font-size:0.72rem">Saved Rank</span>
+            <strong style="color:${savedEval.rank.color}">${savedEval.rank.grade}</strong>
+            <span class="muted" style="font-size:0.76rem">${savedEval.score}</span>
+          </button>
+        ` : ''}
+        <button type="button" class="fav-btn char-page-fav ${isFav ? 'active' : ''}" id="modalFavBtn" data-fav="${esc(ch.id)}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}">
+          ${isFav ? '★' : '☆'}
+        </button>
+      </div>
+    </div>
+
+    <div class="char-page-identity">
+      ${avatarHtml(ch, 68)}
+      <div class="char-page-title-block">
+        <div class="char-page-title-row">
+          <h2 class="char-page-name">${esc(ch.name)}</h2>
           <span class="badge badge-${ch.game}">${esc(gm.name)}</span>
+          <span class="badge">${esc(rarityBadge)}</span>
           <span class="badge">${esc(ch.element)}</span>
           ${ch.metaTier ? `<span class="badge badge-tier">${esc(ch.metaTier)}</span>` : ''}
         </div>
-        <div class="muted" style="margin:4px 0 0;font-size:0.84rem">
-          ${esc(ch.role || '')} · Source: ${esc(ch.source || 'Local Catalog')} ·
-          ${ch.guideUrl ? `<a href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Team Guide ↗</a> · ` : ''}
+        <div class="char-page-sub muted">
+          <span>${esc(ch.role || '')}</span>
+          <span>·</span>
+          <span>Source: ${esc(ch.source || 'Local Catalog')}</span>
+          ${ch.guideUrl ? `<span>·</span><a href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Team Guide ↗</a>` : ''}
+          <span>·</span>
           <a href="${esc(prydwenUrl)}" target="_blank" rel="noopener">Open on Prydwen.gg ↗</a>
         </div>
       </div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px">
-      <button class="fav-btn ${isFav ? 'active' : ''}" id="modalFavBtn" data-fav="${esc(ch.id)}" title="Favorite">
-        ${isFav ? '★' : '☆'}
-      </button>
-      <button class="btn btn-secondary btn-sm" id="closeModalBtn">Close ✕</button>
-    </div>
   `;
 
   $('#closeModalBtn').addEventListener('click', closeModal);
+  const rankJump = headerEl.querySelector('[data-switch-char-tab]');
+  if (rankJump) {
+    rankJump.addEventListener('click', () => {
+      state.modalTab = rankJump.dataset.switchCharTab;
+      updateModalTabButtons();
+      renderModalBody();
+    });
+  }
 }
 
 function updateModalTabButtons() {
@@ -2032,118 +2301,181 @@ function buildEvaluatorTabHtml(ch) {
 
   const slotInputs = gm.slots.map((slot) => {
     const rec = b.mainStats?.[slot.key] || [];
-    const dlId = `dl-slot-${slot.key}`;
+    const currentVal = d.mainStats[slot.key] || '';
+    const quickPills = rec.slice(0, 3).map((r) => {
+      const isSelected = currentVal.trim().toLowerCase() === r.trim().toLowerCase();
+      return `<button type="button" class="ms-chip ${isSelected ? 'active' : ''}" data-quick-ms="${esc(slot.key)}" data-ms-val="${esc(r)}" title="Set ${esc(slot.label)} to ${esc(r)}">${esc(r)}</button>`;
+    }).join('');
     return `
-      <div class="form-group">
-        <label>${esc(slot.label)} <span class="muted" style="font-size:0.72rem">(${esc(rec[0] || 'flexible')})</span></label>
-        <input type="text" data-mainstat="${slot.key}" list="${dlId}" value="${esc(d.mainStats[slot.key] || '')}" placeholder="e.g. ${esc(rec[0] || 'ATK%')}" />
-        <datalist id="${dlId}">${rec.map((r) => `<option value="${esc(r)}">`).join('')}</datalist>
+      <div class="ms-slot-card">
+        <div class="ms-slot-head">
+          <span class="ms-slot-title">${esc(slot.label)}</span>
+          ${rec[0] ? `<span class="ms-slot-rec" title="Top recommended">BiS: ${esc(rec[0])}</span>` : ''}
+        </div>
+        <input type="text" class="ms-input" data-mainstat="${slot.key}" value="${esc(currentVal)}" placeholder="e.g. ${esc(rec[0] || 'ATK%')}" />
+        ${quickPills ? `<div class="ms-chip-row">${quickPills}</div>` : ''}
       </div>
     `;
   }).join('');
 
-  const targetKeys = new Set((b.statTargets || []).map((t) => t.key));
-  const orderedFields = [
-    ...gm.statFields.filter((f) => targetKeys.has(f.key)),
-    ...gm.statFields.filter((f) => !targetKeys.has(f.key))
-  ];
-  const statInputs = orderedFields.map((f) => {
-    const target = (b.statTargets || []).find((t) => t.key === f.key);
-    const highlight = targetKeys.has(f.key);
+  const targetMap = new Map((b.statTargets || []).map((t) => [t.key, t]));
+  const scoredFields = gm.statFields.filter((f) => targetMap.has(f.key));
+  const optionalFields = gm.statFields.filter((f) => !targetMap.has(f.key));
+
+  const renderStatCard = (f, isScored) => {
+    const target = targetMap.get(f.key);
+    const val = d.stats[f.key] ?? '';
     return `
-      <div class="form-group ${highlight ? 'stat-field-scored' : 'stat-field-optional'}">
-        <label style="${highlight ? 'color:#fde047' : ''}">
-          ${esc(f.label)} ${f.unit ? `(${esc(f.unit)})` : ''}
-          ${target ? `<span class="muted" style="font-size:0.7rem">· target ${target.ideal}</span>` : `<span class="muted" style="font-size:0.68rem">· optional</span>`}
-        </label>
-        <input type="number" step="0.1" data-stat="${f.key}" value="${esc(d.stats[f.key] ?? '')}" placeholder="${target ? target.ideal : '—'}" />
+      <div class="stat-input-card ${isScored ? 'is-scored' : 'is-optional'}" data-stat-card="${esc(f.key)}">
+        <div class="stat-input-top">
+          <span class="stat-input-name">${esc(f.label)}</span>
+          ${target
+            ? `<span class="stat-target-badge" title="Recommended endgame target">Goal ${target.ideal}${esc(f.unit)}</span>`
+            : `<span class="stat-opt-badge">Optional</span>`}
+        </div>
+        <div class="stat-input-wrap">
+          <input type="number" step="0.1" data-stat="${f.key}" value="${esc(val)}" placeholder="${target ? target.ideal : '—'}" />
+          ${f.unit ? `<span class="stat-unit-suffix">${esc(f.unit)}</span>` : ''}
+        </div>
       </div>
     `;
-  }).join('');
+  };
+
+  const scoredHtml = scoredFields.map((f) => renderStatCard(f, true)).join('');
+  const optionalHtml = optionalFields.map((f) => renderStatCard(f, false)).join('');
+  const hasAnyOptionalFilled = optionalFields.some((f) => d.stats[f.key] !== '' && d.stats[f.key] !== undefined && d.stats[f.key] !== null);
 
   return `
     ${renderRoleSwitcherHtml(ch)}
     <div class="evaluator-layout">
-      <div class="stack-form" id="buildEditorForm">
-        <div class="ocr-box">
-          <div class="ocr-box-head">
-            <span class="ocr-title">Auto-Read Stats from Screen (Local OCR)</span>
-            <span class="muted" style="font-size:0.74rem;margin:0">Capture the Stats panel or press Ctrl+V</span>
-          </div>
-          <div class="ocr-actions">
-            <button type="button" class="btn btn-primary btn-sm" id="ocrRegionBtn">Select Screen Area</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="ocrFullBtn">Full Screen</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="ocrClipBtn">Read Clipboard</button>
-            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-              Upload Screenshot
-              <input type="file" id="ocrFileInput" accept="image/*" hidden />
-            </label>
+      <div class="eval-editor-col" id="buildEditorForm">
+        <!-- 1. Compact Local OCR Toolbar -->
+        <div class="eval-card ocr-card">
+          <div class="ocr-bar-top">
+            <div class="ocr-bar-title">
+              <span class="eval-sec-dot dot-accent"></span>
+              <strong>Auto-Read Stats (Local OCR)</strong>
+              <span class="ocr-kbd-hint">Ctrl+V</span>
+            </div>
+            <div class="ocr-toolbar">
+              <button type="button" class="ocr-pill-btn primary" id="ocrRegionBtn" title="Drag to capture the character stats area">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+                <span>Area</span>
+              </button>
+              <button type="button" class="ocr-pill-btn" id="ocrFullBtn" title="Capture entire screen">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+                <span>Full</span>
+              </button>
+              <button type="button" class="ocr-pill-btn" id="ocrClipBtn" title="Read image currently in clipboard">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                <span>Clipboard</span>
+              </button>
+              <label class="ocr-pill-btn" title="Upload a saved screenshot">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Upload</span>
+                <input type="file" id="ocrFileInput" accept="image/*" hidden />
+              </label>
+            </div>
           </div>
           <div id="ocrFeedback" class="ocr-feedback"></div>
         </div>
 
-        <div class="grid-3">
-          <div class="form-group">
-            <label>Level</label>
-            <input type="number" id="edLevel" value="${esc(d.level)}" min="1" max="90" />
-          </div>
-          <div class="form-group">
-            <label>${esc(gm.constellationLabel)}</label>
-            <input type="number" id="edConstellation" value="${esc(d.constellation)}" min="0" max="6" />
-          </div>
-          <div class="form-group">
-            <label>${esc(gm.refinementLabel)}</label>
-            <input type="number" id="edRefinement" value="${esc(d.refinement)}" min="1" max="5" />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>Equipped ${esc(gm.weaponLabel)} <span class="muted" style="font-size:0.72rem">(${choices.weapons.length} equippable options)</span></label>
-          <div class="combo-wrap">
-            <input type="text" id="edWeapon" autocomplete="off" value="${esc(d.weapon)}" placeholder="Click to browse all or type to search..." />
-            <span class="combo-caret">▾</span>
-            <div class="combo-menu hidden" id="edWeaponMenu"></div>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="form-group">
-            <label>${esc(gm.setLabel)} <span class="muted" style="font-size:0.72rem">(${choices.primarySets.length} sets)</span></label>
-            <div class="combo-wrap">
-              <input type="text" id="edPrimarySet" autocomplete="off" value="${esc(d.primarySet)}" placeholder="Click or search any set..." />
-              <span class="combo-caret">▾</span>
-              <div class="combo-menu hidden" id="edPrimarySetMenu"></div>
+        <!-- 2. Character Progression & Equipment Loadout -->
+        <div class="eval-card">
+          <div class="eval-card-head">
+            <span class="eval-sec-title"><span class="eval-sec-dot dot-gold"></span>Progression & Loadout</span>
+            <div class="prog-mini-row">
+              <label class="prog-pill">
+                <span>Lv.</span>
+                <input type="number" id="edLevel" value="${esc(d.level)}" min="1" max="90" />
+              </label>
+              <label class="prog-pill" title="${esc(gm.constellationLabel)}">
+                <span>${esc(ch.game === 'genshin' ? 'C' : ch.game === 'hsr' ? 'E' : 'M')}</span>
+                <input type="number" id="edConstellation" value="${esc(d.constellation)}" min="0" max="6" />
+              </label>
+              <label class="prog-pill" title="${esc(gm.refinementLabel)}">
+                <span>${esc(ch.game === 'genshin' ? 'R' : ch.game === 'hsr' ? 'S' : 'O')}</span>
+                <input type="number" id="edRefinement" value="${esc(d.refinement)}" min="1" max="5" />
+              </label>
             </div>
           </div>
-          <div class="form-group">
-            <label>${esc(gm.secondarySetLabel)} <span class="muted" style="font-size:0.72rem">(${choices.secondarySets.length} sets)</span></label>
-            <div class="combo-wrap">
-              <input type="text" id="edSecondarySet" autocomplete="off" value="${esc(d.secondarySet)}" placeholder="Click or search any set..." />
-              <span class="combo-caret">▾</span>
-              <div class="combo-menu hidden" id="edSecondarySetMenu"></div>
+
+          <div class="eval-equip-stack">
+            <div class="eval-equip-row">
+              <div class="eval-equip-thumb" id="edWeaponThumb">${renderWeaponThumbHtml(ch.game, d.weapon)}</div>
+              <div class="form-group" style="flex:1;min-width:0">
+                <label>${esc(gm.weaponLabel)} <span class="muted" style="font-size:0.71rem">(${choices.weapons.length} options)</span></label>
+                <div class="combo-wrap">
+                  <input type="text" id="edWeapon" autocomplete="off" value="${esc(d.weapon)}" placeholder="Click to browse all or type to search..." />
+                  <span class="combo-caret">▾</span>
+                  <div class="combo-menu hidden" id="edWeaponMenu"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="eval-sets-grid">
+              <div class="eval-equip-row">
+                <div class="eval-equip-thumb" id="edPrimarySetThumb">${renderSetThumbHtml(ch.game, d.primarySet)}</div>
+                <div class="form-group" style="flex:1;min-width:0">
+                  <label>${esc(gm.setLabel)}</label>
+                  <div class="combo-wrap">
+                    <input type="text" id="edPrimarySet" autocomplete="off" value="${esc(d.primarySet)}" placeholder="Search any set..." />
+                    <span class="combo-caret">▾</span>
+                    <div class="combo-menu hidden" id="edPrimarySetMenu"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="eval-equip-row">
+                <div class="eval-equip-thumb" id="edSecondarySetThumb">${renderSetThumbHtml(ch.game, d.secondarySet)}</div>
+                <div class="form-group" style="flex:1;min-width:0">
+                  <label>${esc(gm.secondarySetLabel)}</label>
+                  <div class="combo-wrap">
+                    <input type="text" id="edSecondarySet" autocomplete="off" value="${esc(d.secondarySet)}" placeholder="Optional 2pc / Planar..." />
+                    <span class="combo-caret">▾</span>
+                    <div class="combo-menu hidden" id="edSecondarySetMenu"></div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div>
-          <div class="muted" style="font-size:0.78rem;margin-bottom:6px;font-weight:700">MAIN STATS BY SLOT</div>
-          <div class="${gm.slots.length === 3 ? 'grid-3' : 'grid-2'}">${slotInputs}</div>
-        </div>
-
-        <div>
-          <div class="muted" style="font-size:0.78rem;margin-bottom:6px;font-weight:700">
-            FINAL CHARACTER STATS <span style="color:#fde047">(highlighted stats are scored for rank)</span>
+        <!-- 3. Main Stats by Slot -->
+        <div class="eval-card">
+          <div class="eval-card-head">
+            <span class="eval-sec-title"><span class="eval-sec-dot dot-cyan"></span>Main Stats by Slot</span>
+            <span class="muted" style="font-size:0.72rem">Click a quick chip or type any stat</span>
           </div>
-          <div class="grid-3">${statInputs}</div>
+          <div class="ms-slots-grid ${gm.slots.length === 3 ? 'cols-3' : 'cols-2'}">
+            ${slotInputs}
+          </div>
         </div>
 
-        <div class="btn-row" style="margin-top:6px">
+        <!-- 4. Final Character Stats -->
+        <div class="eval-card">
+          <div class="eval-card-head">
+            <span class="eval-sec-title"><span class="eval-sec-dot dot-green"></span>Key Scored Stats</span>
+            <span class="muted" style="font-size:0.72rem">Directly affects live B → SSS+ rank</span>
+          </div>
+          ${scoredFields.length
+            ? `<div class="stat-cards-grid ${scoredFields.length === 2 ? 'cols-2' : 'cols-3'}">${scoredHtml}</div>`
+            : `<p class="muted" style="margin:0;font-size:0.82rem">This role has no strict numeric stat threshold — ranking focuses on Weapon, Sets & Main Stats.</p>`}
+
+          ${optionalFields.length ? `
+            <details class="optional-stats-details" ${hasAnyOptionalFilled || !scoredFields.length ? 'open' : ''}>
+              <summary>Additional / Optional Stats (${optionalFields.length})</summary>
+              <div class="stat-cards-grid cols-3" style="margin-top:10px">${optionalHtml}</div>
+            </details>
+          ` : ''}
+        </div>
+
+        <!-- 5. Action Bar -->
+        <div class="eval-action-bar">
           <button type="button" class="btn btn-primary" id="saveBuildBtn">Save Build to Favorites</button>
           <button type="button" class="btn btn-secondary" id="fillBisDemoBtn">Simulate BiS Build</button>
           ${state.userData.builds[ch.id]
             ? `<button type="button" class="btn btn-danger" id="deleteBuildBtn">Delete Build</button>`
-            : ''
-          }
+            : ''}
         </div>
       </div>
 
@@ -2153,6 +2485,24 @@ function buildEvaluatorTabHtml(ch) {
 }
 
 function wireEvaluatorEvents(ch) {
+  const refreshEquipThumbs = () => {
+    const wt = $('#edWeaponThumb');
+    const pt = $('#edPrimarySetThumb');
+    const st = $('#edSecondarySetThumb');
+    if (wt) wt.innerHTML = renderWeaponThumbHtml(ch.game, state.draftBuild.weapon);
+    if (pt) pt.innerHTML = renderSetThumbHtml(ch.game, state.draftBuild.primarySet);
+    if (st) st.innerHTML = renderSetThumbHtml(ch.game, state.draftBuild.secondarySet);
+  };
+
+  const refreshQuickMainStatChips = () => {
+    $$('#buildEditorForm [data-quick-ms]').forEach((btn) => {
+      const slotKey = btn.dataset.quickMs;
+      const val = btn.dataset.msVal || '';
+      const cur = String(state.draftBuild.mainStats?.[slotKey] || '').trim().toLowerCase();
+      btn.classList.toggle('active', cur === val.trim().toLowerCase());
+    });
+  };
+
   const syncDraft = () => {
     const d = state.draftBuild;
     d.level = Number($('#edLevel').value || 0);
@@ -2167,22 +2517,40 @@ function wireEvaluatorEvents(ch) {
     $$('#buildEditorForm [data-stat]').forEach((inp) => {
       d.stats[inp.dataset.stat] = inp.value === '' ? '' : Number(inp.value);
     });
+    refreshEquipThumbs();
+    refreshQuickMainStatChips();
     updateLiveEvaluation(ch);
   };
 
   $('#buildEditorForm').addEventListener('input', syncDraft);
 
+  // Quick-pick main stat chips
+  $('#buildEditorForm').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-quick-ms]');
+    if (!chip) return;
+    const slotKey = chip.dataset.quickMs;
+    const val = chip.dataset.msVal || '';
+    const inp = $(`#buildEditorForm [data-mainstat="${slotKey}"]`);
+    if (inp) inp.value = val;
+    state.draftBuild.mainStats[slotKey] = val;
+    refreshQuickMainStatChips();
+    updateLiveEvaluation(ch);
+  });
+
   const choices = getEquipmentChoicesForChar(ch);
   attachComboPicker('edWeapon', 'edWeaponMenu', choices.weapons, (val) => {
     state.draftBuild.weapon = val;
+    refreshEquipThumbs();
     updateLiveEvaluation(ch);
   }, (name) => renderWeaponThumbHtml(ch.game, name, 'sm'));
   attachComboPicker('edPrimarySet', 'edPrimarySetMenu', choices.primarySets, (val) => {
     state.draftBuild.primarySet = val;
+    refreshEquipThumbs();
     updateLiveEvaluation(ch);
   }, (name) => renderSetThumbHtml(ch.game, name, 'sm'));
   attachComboPicker('edSecondarySet', 'edSecondarySetMenu', choices.secondarySets, (val) => {
     state.draftBuild.secondarySet = val;
+    refreshEquipThumbs();
     updateLiveEvaluation(ch);
   }, (name) => renderSetThumbHtml(ch.game, name, 'sm'));
 
@@ -2329,63 +2697,121 @@ function updateLiveEvaluation(ch) {
   const panel = $('#liveRankPanel');
   if (!panel) return;
   const ev = evaluateBuild(ch, state.draftBuild);
+  const d = state.draftBuild || {};
   const pillars = [ev.breakdown.weapon, ev.breakdown.sets, ev.breakdown.mainStats, ev.breakdown.stats];
 
+  // Reflect live stat status on the left stat input cards
+  const statusByKey = new Map(ev.statComparisons.map((sc) => [sc.key, sc.status]));
+  $$('#buildEditorForm [data-stat-card]').forEach((card) => {
+    card.classList.remove('st-ideal', 'st-good', 'st-low', 'st-overcap');
+    const st = statusByKey.get(card.dataset.statCard);
+    if (st) card.classList.add(`st-${st}`);
+  });
+
+  // Circular SVG score gauge
+  const ringR = 42;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringPct = Math.max(0, Math.min(100, Number(ev.score) || 0));
+  const ringOffset = ringCirc * (1 - ringPct / 100);
+
+  const statusLabels = {
+    ideal: 'Ideal',
+    good: 'Good',
+    low: 'Low',
+    overcap: 'Overcap',
+    missing: 'Empty'
+  };
+
+  const loadoutPills = [
+    d.weapon ? `<span class="rank-loadout-pill" title="${esc(d.weapon)}">${renderWeaponThumbHtml(ch.game, d.weapon, 'xs')}<span>${esc(d.weapon)}</span></span>` : '',
+    d.primarySet ? `<span class="rank-loadout-pill" title="${esc(d.primarySet)}">${renderSetThumbHtml(ch.game, d.primarySet, 'xs')}<span>${esc(d.primarySet)}</span></span>` : '',
+    d.secondarySet ? `<span class="rank-loadout-pill" title="${esc(d.secondarySet)}">${renderSetThumbHtml(ch.game, d.secondarySet, 'xs')}<span>${esc(d.secondarySet)}</span></span>` : ''
+  ].filter(Boolean).join('');
+
   panel.innerHTML = `
-    <div class="rank-hero">
-      <div>
-        <div class="muted" style="font-size:0.75rem;text-transform:uppercase;margin:0">Live Build Rating</div>
-        <div class="rank-mega" style="color:${ev.rank.color}">${ev.rank.grade}</div>
-        <div style="font-size:0.86rem;font-weight:600;color:#e2e8f0">${esc(ev.rank.label)}</div>
+    <div class="rank-hero-modern" style="--rank-accent:${ev.rank.color}">
+      <div class="rank-ring-wrap">
+        <svg class="rank-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="rank-ring-bg" cx="50" cy="50" r="${ringR}" />
+          <circle class="rank-ring-fg" cx="50" cy="50" r="${ringR}"
+            stroke="${ev.rank.color}"
+            stroke-dasharray="${ringCirc.toFixed(1)}"
+            stroke-dashoffset="${ringOffset.toFixed(1)}" />
+        </svg>
+        <div class="rank-ring-center">
+          <span class="rank-ring-grade" style="color:${ev.rank.color}">${ev.rank.grade}</span>
+          <span class="rank-ring-sub">${ev.score}<small>/100</small></span>
+        </div>
       </div>
-      <div style="text-align:right">
-        <div style="font-size:2rem;font-weight:800">${ev.score}<span class="muted" style="font-size:0.9rem">/100</span></div>
-        ${ev.breakdown.stats.bonus > 0 ? `<span class="badge badge-zzz">+${ev.breakdown.stats.bonus} Excellence Bonus</span>` : ''}
+
+      <div class="rank-hero-meta">
+        <div class="rank-eyebrow">Live Build Rating</div>
+        <div class="rank-verdict">${esc(ev.rank.label)}</div>
+        <div class="rank-hero-badges">
+          ${ev.breakdown.stats.bonus > 0 ? `<span class="badge badge-zzz">+${ev.breakdown.stats.bonus} Excellence Bonus</span>` : ''}
+          <span class="badge">Lv.${esc(d.level || 1)} · ${esc(ch.game === 'genshin' ? `C${d.constellation || 0}` : ch.game === 'hsr' ? `E${d.constellation || 0}` : `M${d.constellation || 0}`)}</span>
+        </div>
       </div>
     </div>
 
-    <div style="margin-bottom:14px">
+    ${loadoutPills ? `<div class="rank-loadout-strip">${loadoutPills}</div>` : ''}
+
+    <div class="pillar-grid">
       ${pillars.map((p) => {
-        const pct = Math.min(100, Math.round((p.score / p.max) * 100));
+        const pct = Math.min(100, Math.round((p.score / Math.max(1, p.max)) * 100));
+        const stClass = pct >= 90 ? 'status-ideal' : pct >= 65 ? 'status-good' : 'status-low';
         return `
-          <div class="bar-row">
-            <div class="bar-label">
-              <span><strong>${esc(p.label)}</strong> · <span class="muted">${esc(p.detail)}</span></span>
-              <strong>${p.score}/${p.max}</strong>
+          <div class="pillar-card">
+            <div class="pillar-head">
+              <span class="pillar-name">${esc(p.label)}</span>
+              <strong class="pillar-score">${p.score}<span class="muted">/${p.max}</span></strong>
             </div>
-            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+            <div class="bar-track pillar-track"><div class="bar-fill ${stClass}" style="width:${pct}%"></div></div>
+            <div class="pillar-detail" title="${esc(p.detail)}">${esc(p.detail)}</div>
           </div>
         `;
       }).join('')}
     </div>
 
-    <div>
-      <div class="muted" style="font-size:0.76rem;text-transform:uppercase;font-weight:700;margin-bottom:8px">Stats vs Recommended Targets</div>
-      ${ev.statComparisons.map((sc) => `
-        <div class="bar-row">
-          <div class="bar-label">
-            <span>${esc(sc.label)}</span>
-            <span>
-              <strong>${sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
-              <span class="muted"> / ${sc.min}–${sc.ideal}${esc(sc.unit)}</span>
-            </span>
-          </div>
-          <div class="bar-track">
-            <div class="bar-fill status-${sc.status}" style="width:${Math.min(100, sc.pct)}%"></div>
-          </div>
-          ${sc.note ? `<div class="muted" style="font-size:0.71rem;margin-top:3px">${esc(sc.note)}</div>` : ''}
+    ${ev.statComparisons.length ? `
+      <div class="rank-section">
+        <div class="rank-section-title">Stats vs Endgame Targets</div>
+        <div class="target-compare-list">
+          ${ev.statComparisons.map((sc) => {
+            const minMarkerPct = sc.ideal > 0 ? Math.min(92, Math.max(8, Math.round((sc.min / sc.ideal) * 100))) : 0;
+            const badgeText = statusLabels[sc.status] || sc.status;
+            return `
+              <div class="target-compare-row">
+                <div class="target-compare-head">
+                  <span class="target-compare-name">
+                    ${esc(sc.label)}
+                    <span class="stat-status-pill st-${esc(sc.status)}">${esc(badgeText)}</span>
+                  </span>
+                  <span class="target-compare-vals">
+                    <strong>${sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
+                    <span class="muted"> / ${sc.min}–${sc.ideal}${esc(sc.unit)}</span>
+                  </span>
+                </div>
+                <div class="bar-track target-track">
+                  <div class="bar-fill status-${esc(sc.status)}" style="width:${Math.min(100, sc.pct)}%"></div>
+                  ${minMarkerPct ? `<span class="target-min-tick" style="left:${minMarkerPct}%" title="Minimum recommended: ${sc.min}${esc(sc.unit)}"></span>` : ''}
+                </div>
+                ${sc.note ? `<div class="target-compare-note">${esc(sc.note)}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
         </div>
-      `).join('')}
-    </div>
+      </div>
+    ` : ''}
 
     ${ev.suggestions.length ? `
-      <div style="margin-top:14px">
-        <div class="muted" style="font-size:0.76rem;text-transform:uppercase;font-weight:700">How to Improve Rank</div>
-        <ul class="suggestion-list">
+      <div class="rank-section">
+        <div class="rank-section-title">How to Improve Rank</div>
+        <ul class="suggestion-list" style="margin-top:6px">
           ${ev.suggestions.map((s) => `<li class="suggestion-item prio-${esc(s.priority)}">${esc(s.text)}</li>`).join('')}
         </ul>
       </div>
-    ` : `<div class="info-callout" style="margin-top:14px;margin-bottom:0">Outstanding build: all key parameters meet or exceed recommended endgame targets!</div>`}
+    ` : `<div class="rank-perfect-callout">✦ Outstanding build — all key parameters meet or exceed recommended endgame targets!</div>`}
 
     ${(() => {
       const n = ch.build?.notes || {};
@@ -2759,6 +3185,13 @@ function initEvents() {
       return;
     }
 
+    const goViewBtn = e.target.closest('[data-go-view]');
+    if (goViewBtn) {
+      switchView(goViewBtn.dataset.goView);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+
     const favBtn = e.target.closest('[data-fav]');
     if (favBtn) {
       e.stopPropagation();
@@ -2822,6 +3255,40 @@ function initEvents() {
     }
   });
 
+  const homeSearchInput = $('#homeGlobalSearch');
+  const homeSearchResults = $('#homeSearchResults');
+  if (homeSearchInput && homeSearchResults) {
+    homeSearchInput.addEventListener('input', () => renderHomeSearchResults(homeSearchInput.value));
+    homeSearchInput.addEventListener('focus', () => {
+      if (homeSearchInput.value.trim()) renderHomeSearchResults(homeSearchInput.value);
+    });
+    homeSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = homeSearchResults.querySelector('[data-jump-char]');
+        if (first) {
+          e.preventDefault();
+          openModal(first.dataset.jumpChar, 'guide');
+          homeSearchResults.classList.add('hidden');
+          homeSearchInput.value = '';
+        }
+      } else if (e.key === 'Escape') {
+        homeSearchResults.classList.add('hidden');
+        homeSearchInput.blur();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.home-search-wrap')) {
+        homeSearchResults.classList.add('hidden');
+      }
+    });
+    homeSearchResults.addEventListener('click', (e) => {
+      if (e.target.closest('[data-jump-char]')) {
+        homeSearchResults.classList.add('hidden');
+        homeSearchInput.value = '';
+      }
+    });
+  }
+
   $('#modalTabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.tab-btn');
     if (!btn) return;
@@ -2830,12 +3297,15 @@ function initEvents() {
     renderModalBody();
   });
 
-  $('#charModal').addEventListener('click', (e) => {
-    if (e.target.id === 'charModal') closeModal();
-  });
-
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.modalCharId) closeModal();
+    if (e.key !== 'Escape' || state.activeView !== 'character') return;
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      document.activeElement.blur();
+      $$('.combo-menu, .piece-picker-menu').forEach((m) => m.classList.add('hidden'));
+      return;
+    }
+    closeModal();
   });
 
   document.addEventListener('paste', (e) => {
