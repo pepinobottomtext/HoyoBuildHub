@@ -3003,13 +3003,13 @@ input[data-stat]::-webkit-outer-spin-button {
 }
 
 .eval-card {
-  background: rgba(17, 24, 39, 0.78);
+  background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 14px 15px;
+  border-radius: var(--radius);
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -3045,8 +3045,8 @@ input[data-stat]::-webkit-outer-spin-button {
 
 /* Compact OCR Toolbar */
 .ocr-card {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(15, 23, 42, 0.85));
-  border-color: rgba(129, 140, 248, 0.34);
+  background: linear-gradient(135deg, var(--theme-accent-soft), var(--bg-card));
+  border-color: var(--theme-accent-border);
   padding: 11px 14px;
   gap: 6px;
 }
@@ -3106,9 +3106,14 @@ input[data-stat]::-webkit-outer-spin-button {
 }
 
 .ocr-pill-btn.primary {
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  border-color: rgba(165, 180, 252, 0.55);
+  background: var(--primary);
+  border-color: var(--theme-accent-border);
   color: #fff;
+}
+
+:root[data-game-theme="zzz"] .ocr-pill-btn.primary {
+  color: #0c0d10;
+  font-weight: 800;
 }
 
 .ocr-pill-btn.primary:hover {
@@ -3430,34 +3435,101 @@ input[data-stat]::-webkit-outer-spin-button {
 
 /* RIGHT COLUMN: MODERN RANK PANEL */
 .rank-panel {
-  background: linear-gradient(180deg, rgba(22, 30, 50, 0.96), rgba(11, 15, 28, 0.99));
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-elev));
   border: 1px solid var(--border-strong);
-  border-radius: 16px;
+  border-top: 3px solid var(--theme-accent, var(--primary));
+  border-radius: var(--radius-lg);
   padding: 18px;
   position: sticky;
-  top: 72px;
+  top: 146px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
+  box-shadow: var(--shadow-md);
 }
 
 .rank-hero-modern {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: 14px;
-  background: radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--rank-accent, #6366f1) 18%, transparent), rgba(11, 14, 23, 0.72) 65%);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--rank-accent, #6366f1) 20%, transparent), var(--bg-inset) 68%);
+  border: 1px solid color-mix(in srgb, var(--rank-accent, #6366f1) 34%, rgba(148, 163, 184, 0.2));
 }
 
 .rank-ring-wrap {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 102px;
+  height: 102px;
   flex-shrink: 0;
+}
+
+.rank-scale-bar {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.rank-scale-step {
+  text-align: center;
+  padding: 4px 2px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid transparent;
+  letter-spacing: -0.01em;
+}
+
+.rank-scale-step.is-passed {
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.075);
+}
+
+.rank-scale-step.is-active {
+  color: var(--step-c, #fff);
+  background: color-mix(in srgb, var(--step-c, #818cf8) 18%, rgba(11, 14, 23, 0.85));
+  border-color: color-mix(in srgb, var(--step-c, #818cf8) 65%, transparent);
+  box-shadow: 0 0 12px -4px color-mix(in srgb, var(--step-c, #818cf8) 70%, transparent);
+}
+
+.target-delta {
+  font-size: 0.7rem;
+  font-weight: 800;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.target-delta.pos {
+  background: rgba(34, 197, 94, 0.14);
+  color: #86efac;
+}
+
+.target-delta.neg {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+}
+
+.rank-export-row {
+  display: flex;
+  padding-top: 2px;
+}
+
+.rank-export-btn {
+  width: 100%;
+  justify-content: center;
+  border-color: var(--theme-accent-border);
+  background: color-mix(in srgb, var(--theme-accent, #818cf8) 10%, var(--bg-soft));
+}
+
+.rank-export-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--theme-accent, #818cf8) 20%, var(--bg-soft));
+  border-color: var(--theme-accent, var(--primary-hover));
+  color: #fff;
 }
 
 .rank-ring-svg {
