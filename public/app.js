@@ -76,6 +76,7 @@ const state = {
   selectedGame: null,
   catalogFilter: { search: '', rarity: 'all', element: 'all', curatedOnly: false, sort: 'default' },
   favFilter: { game: 'all', sort: 'score-desc', search: '' },
+  homeFilter: { ratedGame: 'all', recentGame: 'all' },
   enkaGame: 'genshin',
   modalCharId: null,
   modalTab: 'guide',
@@ -462,7 +463,7 @@ function getRecentCharIds() {
   try {
     const raw = localStorage.getItem(RECENT_CHARS_STORAGE_KEY);
     const parsed = JSON.parse(raw || '[]');
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string').slice(0, 6) : [];
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string').slice(0, 12) : [];
   } catch {
     return [];
   }
@@ -472,7 +473,7 @@ function recordRecentChar(charId) {
   if (!charId) return;
   try {
     const prev = getRecentCharIds().filter((id) => id !== charId);
-    const next = [charId, ...prev].slice(0, 6);
+    const next = [charId, ...prev].slice(0, 12);
     localStorage.setItem(RECENT_CHARS_STORAGE_KEY, JSON.stringify(next));
     state._homeDirty = true;
   } catch {
@@ -594,47 +595,115 @@ function renderHome() {
     `;
   }).join('');
 
-  // Recently Viewed Characters (persisted cleanly in localStorage)
-  const recentChars = getRecentCharIds()
+  renderHomeLower(ratedEntries);
+}
+
+function renderHomeGamePillsHtml(attrName, activeGame, counts) {
+  const opts = [
+    { id: 'all', label: 'All', cls: '' },
+    { id: 'hsr', label: 'HSR', cls: 'game-hsr' },
+    { id: 'zzz', label: 'ZZZ', cls: 'game-zzz' },
+    { id: 'genshin', label: 'Genshin', cls: 'game-genshin' }
+  ];
+  return `
+    <div class="home-game-pills" role="group" aria-label="Filter by game">
+      ${opts.map((o) => {
+        const cnt = counts[o.id] ?? 0;
+        const isActive = activeGame === o.id;
+        return `
+          <button type="button" class="game-pill home-filter-pill ${o.cls} ${isActive ? 'active' : ''}" ${attrName}="${o.id}" aria-pressed="${isActive ? 'true' : 'false'}">
+            <span>${o.label}</span>
+            <span class="home-pill-cnt">${cnt}</span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderHomeLower(precomputedRated = null) {
+  const ratedEntries = precomputedRated || state.characters
+    .filter((c) => Boolean(state.userData.builds[c.id]))
+    .map((ch) => ({ ch, build: state.userData.builds[ch.id], evalRes: getCachedEval(ch, state.userData.builds[ch.id]) }))
+    .sort((a, b) => b.evalRes.score - a.evalRes.score);
+
+  const totalChars = state.characters.length;
+  const totalBuilt = ratedEntries.length;
+  const totalFavs = state.userData.favorites.length;
+
+  // ---- 1. RECENTLY VIEWED (with per-game filter) ----
+  const allRecentChars = getRecentCharIds()
     .map((id) => state.characters.find((c) => c.id === id))
     .filter(Boolean);
 
-  const recentStripHtml = recentChars.length
+  const recentCounts = { all: allRecentChars.length, hsr: 0, zzz: 0, genshin: 0 };
+  for (const ch of allRecentChars) {
+    if (recentCounts[ch.game] !== undefined) recentCounts[ch.game]++;
+  }
+
+  const recentGame = state.homeFilter.recentGame || 'all';
+  const filteredRecent = recentGame === 'all'
+    ? allRecentChars.slice(0, 6)
+    : allRecentChars.filter((c) => c.game === recentGame).slice(0, 6);
+
+  const recentStripHtml = allRecentChars.length
     ? `
       <div class="home-recent-panel">
         <div class="home-panel-head">
           <div class="home-panel-title">
             <span class="eval-sec-dot dot-accent"></span>
             <strong>Recently Viewed</strong>
-            <span class="muted" style="font-size:0.77rem">Jump right back where you left off</span>
+            <span class="muted" style="font-size:0.77rem">${recentGame === 'all' ? 'Jump right back where you left off' : `${filteredRecent.length} in ${GAME_META[recentGame]?.name || recentGame}`}</span>
           </div>
-          <button type="button" class="home-link-btn muted" id="clearRecentCharsBtn">Clear</button>
+          <div class="home-panel-head-right">
+            ${renderHomeGamePillsHtml('data-home-recent-game', recentGame, recentCounts)}
+            <button type="button" class="home-link-btn muted" id="clearRecentCharsBtn">Clear</button>
+          </div>
         </div>
-        <div class="home-recent-rail">
-          ${recentChars.map((ch) => {
-            const gm = GAME_META[ch.game];
-            const ub = state.userData.builds[ch.id];
-            const ev = ub ? evaluateBuild(ch, ub) : null;
-            return `
-              <button type="button" class="home-recent-chip" data-jump-char="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
-                ${avatarHtml(ch, 30)}
-                <span class="home-recent-meta">
-                  <strong>${esc(ch.name)}</strong>
-                  <span>${esc(gm.shortName)} · ${esc(ch.element)}</span>
-                </span>
-                ${ev ? `<span class="home-recent-grade" style="color:${ev.rank.color}">${ev.rank.grade}</span>` : ''}
-              </button>
-            `;
-          }).join('')}
-        </div>
+        ${filteredRecent.length ? `
+          <div class="home-recent-rail">
+            ${filteredRecent.map((ch) => {
+              const gm = GAME_META[ch.game];
+              const ub = state.userData.builds[ch.id];
+              const ev = ub ? getCachedEval(ch, ub) : null;
+              return `
+                <button type="button" class="home-recent-chip" data-jump-char="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
+                  ${avatarHtml(ch, 30)}
+                  <span class="home-recent-meta">
+                    <strong>${esc(ch.name)}</strong>
+                    <span>${esc(gm.shortName)} · ${esc(ch.element)}</span>
+                  </span>
+                  ${ev ? `<span class="home-recent-grade" style="color:${ev.rank.color}">${ev.rank.grade}</span>` : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="home-inline-empty">
+            <span>No recently viewed <strong>${esc(GAME_META[recentGame]?.name || recentGame)}</strong> characters yet.</span>
+            <button type="button" class="home-link-btn" data-home-recent-game="all">Show All</button>
+          </div>
+        `}
       </div>
     `
     : '';
 
-  // Top Rated Builds spotlight + Tier Distribution summary
-  const hasRated = ratedEntries.length > 0;
-  const tierCounts = { sss: 0, ss: 0, s: 0, other: 0 };
+  // ---- 2. SAVED BUILDS SUMMARY & TOP RATED (with per-game filter) ----
+  const ratedCounts = { all: ratedEntries.length, hsr: 0, zzz: 0, genshin: 0 };
   for (const e of ratedEntries) {
+    if (ratedCounts[e.ch.game] !== undefined) ratedCounts[e.ch.game]++;
+  }
+
+  const ratedGame = state.homeFilter.ratedGame || 'all';
+  const visibleRated = ratedGame === 'all'
+    ? ratedEntries
+    : ratedEntries.filter((e) => e.ch.game === ratedGame);
+
+  const hasAnyRated = ratedEntries.length > 0;
+  const hasVisibleRated = visibleRated.length > 0;
+
+  const tierCounts = { sss: 0, ss: 0, s: 0, other: 0 };
+  for (const e of visibleRated) {
     const g = e.evalRes.rank.grade;
     if (g.startsWith('SSS')) tierCounts.sss++;
     else if (g.startsWith('SS')) tierCounts.ss++;
@@ -642,7 +711,12 @@ function renderHome() {
     else tierCounts.other++;
   }
 
-  const tierPillsHtml = hasRated
+  const visibleAvgScore = hasVisibleRated
+    ? Math.round((visibleRated.reduce((s, e) => s + e.evalRes.score, 0) / visibleRated.length) * 10) / 10
+    : 0;
+  const visibleAvgRank = hasVisibleRated ? scoreToRank(visibleAvgScore) : null;
+
+  const tierPillsHtml = hasVisibleRated
     ? `
       <div class="home-tier-summary">
         ${tierCounts.sss ? `<span class="tier-mini-pill" style="--tier-c:#f472b6"><strong>${tierCounts.sss}</strong> SSS / SSS+</span>` : ''}
@@ -653,11 +727,66 @@ function renderHome() {
     `
     : '';
 
-  const spotlightCards = hasRated
-    ? ratedEntries.slice(0, 4).map(({ ch, build, evalRes }) => {
+  const gameMetaForRated = ratedGame !== 'all' ? GAME_META[ratedGame] : null;
+  const ratedSubtitle = hasVisibleRated
+    ? (gameMetaForRated
+        ? `${visibleRated.length} rated in ${gameMetaForRated.name} · Avg ${visibleAvgRank.grade} (${visibleAvgScore})`
+        : `${totalBuilt} rated across all games`)
+    : (gameMetaForRated
+        ? `No rated builds in ${gameMetaForRated.name} yet`
+        : 'Click any character to inspect their guide');
+
+  let spotlightBodyHtml = '';
+  if (hasVisibleRated) {
+    const cards = visibleRated.slice(0, 4).map(({ ch, build, evalRes }) => {
+      const gm = GAME_META[ch.game];
+      return `
+        <button type="button" class="home-spot-card" data-open-build="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
+          ${avatarHtml(ch, 44)}
+          <div class="home-spot-info">
+            <div class="home-spot-top">
+              <strong class="home-spot-name">${esc(ch.name)}</strong>
+              <span class="home-spot-game">${esc(gm.shortName)}</span>
+            </div>
+            <div class="home-spot-gear">
+              ${build.weapon ? renderWeaponThumbHtml(ch.game, build.weapon, 'xs') : ''}
+              <span>${esc(build.weapon || ch.role || '')}</span>
+            </div>
+          </div>
+          <div class="home-spot-rank">
+            <span class="home-spot-grade" style="color:${evalRes.rank.color}">${evalRes.rank.grade}</span>
+            <span class="home-spot-score">${evalRes.score}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+    spotlightBodyHtml = `<div class="home-spot-grid">${cards}</div>`;
+  } else if (hasAnyRated && gameMetaForRated) {
+    spotlightBodyHtml = `
+      <div class="home-inline-empty">
+        <span>No saved builds for <strong>${esc(gameMetaForRated.name)}</strong> yet — add one manually or import your Showcase.</span>
+        <div class="home-inline-empty-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-open-game="${esc(ratedGame)}">Explore ${esc(gameMetaForRated.shortName)}</button>
+          <button type="button" class="btn btn-primary btn-sm" data-goto-enka="${esc(ratedGame)}">Import via Enka</button>
+        </div>
+      </div>
+    `;
+  } else {
+    const fallbackIds = ratedGame === 'genshin'
+      ? ['gi-arlecchino', 'gi-furina', 'gi-mavuika', 'gi-neuvillette']
+      : ratedGame === 'hsr'
+        ? ['hsr-acheron', 'hsr-castorice', 'hsr-the-herta', 'hsr-feixiao']
+        : ratedGame === 'zzz'
+          ? ['zzz-miyabi', 'zzz-sunbringer', 'zzz-astra-yao', 'zzz-jane-doe']
+          : ['gi-arlecchino', 'hsr-acheron', 'zzz-miyabi', 'gi-neuvillette'];
+    const cards = fallbackIds
+      .map((id) => state.characters.find((c) => c.id === id))
+      .filter(Boolean)
+      .map((ch) => {
         const gm = GAME_META[ch.game];
+        const bisWep = ch.build?.weapons?.[0]?.name || '';
         return `
-          <button type="button" class="home-spot-card" data-open-build="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
+          <button type="button" class="home-spot-card" data-open-guide="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
             ${avatarHtml(ch, 44)}
             <div class="home-spot-info">
               <div class="home-spot-top">
@@ -665,42 +794,22 @@ function renderHome() {
                 <span class="home-spot-game">${esc(gm.shortName)}</span>
               </div>
               <div class="home-spot-gear">
-                ${build.weapon ? renderWeaponThumbHtml(ch.game, build.weapon, 'xs') : ''}
-                <span>${esc(build.weapon || ch.role || '')}</span>
+                ${bisWep ? renderWeaponThumbHtml(ch.game, bisWep, 'xs') : ''}
+                <span>${esc(bisWep || ch.role || '')}</span>
               </div>
             </div>
             <div class="home-spot-rank">
-              <span class="home-spot-grade" style="color:${evalRes.rank.color}">${evalRes.rank.grade}</span>
-              <span class="home-spot-score">${evalRes.score}</span>
+              <span class="badge badge-tier">${esc(ch.metaTier || 'Meta')}</span>
             </div>
           </button>
         `;
-      }).join('')
-    : ['gi-arlecchino', 'hsr-acheron', 'zzz-miyabi', 'gi-neuvillette']
-        .map((id) => state.characters.find((c) => c.id === id))
-        .filter(Boolean)
-        .map((ch) => {
-          const gm = GAME_META[ch.game];
-          const bisWep = ch.build?.weapons?.[0]?.name || '';
-          return `
-            <button type="button" class="home-spot-card" data-open-guide="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
-              ${avatarHtml(ch, 44)}
-              <div class="home-spot-info">
-                <div class="home-spot-top">
-                  <strong class="home-spot-name">${esc(ch.name)}</strong>
-                  <span class="home-spot-game">${esc(gm.shortName)}</span>
-                </div>
-                <div class="home-spot-gear">
-                  ${bisWep ? renderWeaponThumbHtml(ch.game, bisWep, 'xs') : ''}
-                  <span>${esc(bisWep || ch.role || '')}</span>
-                </div>
-              </div>
-              <div class="home-spot-rank">
-                <span class="badge badge-tier">${esc(ch.metaTier || 'Meta')}</span>
-              </div>
-            </button>
-          `;
-        }).join('');
+      }).join('');
+    spotlightBodyHtml = `<div class="home-spot-grid">${cards}</div>`;
+  }
+
+  const favBtnLabel = gameMetaForRated
+    ? `View ${gameMetaForRated.shortName} in Favorites (${visibleRated.length}) →`
+    : `View all Favorites (${totalFavs}) →`;
 
   $('#homeQuickStrip').innerHTML = `
     ${recentStripHtml}
@@ -709,17 +818,18 @@ function renderHome() {
       <div class="home-panel-head">
         <div class="home-panel-title">
           <span class="eval-sec-dot dot-gold"></span>
-          <strong>${hasRated ? 'Saved Builds Summary & Top Rated' : 'Featured Meta Characters'}</strong>
-          <span class="muted" style="font-size:0.78rem">${hasRated ? `${totalBuilt} rated across all games` : 'Click any character to inspect their guide'}</span>
+          <strong>${hasAnyRated ? 'Saved Builds Summary & Top Rated' : 'Featured Meta Characters'}</strong>
+          <span class="muted" style="font-size:0.78rem">${esc(ratedSubtitle)}</span>
         </div>
-        <div class="home-panel-head-right">
-          ${tierPillsHtml}
-          ${hasRated ? `<button type="button" class="home-link-btn" data-go-view="favorites">View all Favorites (${totalFavs}) →</button>` : ''}
-        </div>
+        ${hasAnyRated ? `<button type="button" class="home-link-btn" id="homeOpenFavFilteredBtn">${esc(favBtnLabel)}</button>` : ''}
       </div>
-      <div class="home-spot-grid">
-        ${spotlightCards}
+
+      <div class="home-panel-toolbar">
+        ${renderHomeGamePillsHtml('data-home-rated-game', ratedGame, ratedCounts)}
+        ${tierPillsHtml}
       </div>
+
+      ${spotlightBodyHtml}
     </div>
 
     <div class="home-actions-dock">
@@ -760,7 +870,31 @@ function renderHome() {
 
   $('#clearRecentCharsBtn')?.addEventListener('click', () => {
     clearRecentChars();
-    renderHome();
+    state.homeFilter.recentGame = 'all';
+    renderHomeLower(ratedEntries);
+  });
+
+  $('#homeOpenFavFilteredBtn')?.addEventListener('click', () => {
+    const g = state.homeFilter.ratedGame || 'all';
+    state.favFilter.game = g;
+    $$('#favGameFilters .game-pill').forEach((p) => p.classList.toggle('active', p.dataset.game === g));
+    renderFavorites();
+    switchView('favorites');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+
+  $$('#homeQuickStrip [data-home-rated-game]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.homeFilter.ratedGame = btn.dataset.homeRatedGame || 'all';
+      renderHomeLower(ratedEntries);
+    });
+  });
+
+  $$('#homeQuickStrip [data-home-recent-game]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.homeFilter.recentGame = btn.dataset.homeRecentGame || 'all';
+      renderHomeLower(ratedEntries);
+    });
   });
 }
 
