@@ -738,11 +738,12 @@ function renderHomeLower(precomputedRated = null) {
 
   let spotlightBodyHtml = '';
   if (hasVisibleRated) {
-    const cards = visibleRated.slice(0, 4).map(({ ch, build, evalRes }) => {
+    const cards = visibleRated.slice(0, 6).map(({ ch, build, evalRes }) => {
       const gm = GAME_META[ch.game];
+      const barPct = Math.min(100, Math.max(8, Math.round(evalRes.score)));
       return `
         <button type="button" class="home-spot-card" data-open-build="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
-          ${avatarHtml(ch, 44)}
+          ${avatarHtml(ch, 46)}
           <div class="home-spot-info">
             <div class="home-spot-top">
               <strong class="home-spot-name">${esc(ch.name)}</strong>
@@ -756,6 +757,7 @@ function renderHomeLower(precomputedRated = null) {
           <div class="home-spot-rank">
             <span class="home-spot-grade" style="color:${evalRes.rank.color}">${evalRes.rank.grade}</span>
             <span class="home-spot-score">${evalRes.score}</span>
+            <span class="home-spot-minibar" aria-hidden="true"><span style="width:${barPct}%;background:${evalRes.rank.color}"></span></span>
           </div>
         </button>
       `;
