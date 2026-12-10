@@ -39,15 +39,25 @@
         <div class="home-hero">
           <div class="home-hero-copy">
             <span class="home-eyebrow">✦ HoYoverse Build &amp; Ranking Companion</span>
-            <h2>Choose Your Game</h2>
+            <h2>Command Center</h2>
             <p class="muted">
-              Explore verified builds &amp; teams across all 3 titles, import via Enka UID or offline OCR, and rate your characters from <strong>B to SSS+</strong>.
+              Browse curated guides &amp; team comps across all three titles, import via Enka UID or local OCR, and benchmark your builds from <strong>B to SSS+</strong>.
             </p>
+            <div class="home-hero-metrics" id="homeHeroMetrics"></div>
           </div>
-          <div class="home-search-wrap">
-            <span class="search-icon">⌕</span>
-            <input type="search" id="homeGlobalSearch" autocomplete="off" placeholder="Quick jump to any character across HSR, ZZZ & Genshin..." />
-            <div class="home-search-results hidden" id="homeSearchResults"></div>
+          <div class="home-search-col">
+            <div class="home-search-wrap">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input type="text" id="homeGlobalSearch" autocomplete="off" placeholder="Jump to any character across HSR, ZZZ &amp; Genshin..." aria-label="Quick search any character" />
+              <span class="search-kbd-hint" id="homeSearchKbd" aria-hidden="true">/</span>
+              <button type="button" class="search-clear-btn hidden" id="homeSearchClearBtn" title="Clear search" aria-label="Clear search">✕</button>
+              <div class="home-search-results hidden" id="homeSearchResults"></div>
+            </div>
+            <div class="home-hero-quick-links">
+              <button type="button" class="hero-quick-pill" data-go-view="enka">↓ Enka UID Import</button>
+              <button type="button" class="hero-quick-pill" data-go-view="favorites">★ Favorites &amp; Ranking</button>
+              <button type="button" class="hero-quick-pill" data-go-view="manage">↻ Sync &amp; Backup</button>
+            </div>
           </div>
         </div>
 

@@ -180,6 +180,9 @@ function switchView(viewName) {
   } else {
     applyActiveGameTheme(null);
   }
+  if (viewName === 'home' && state.characters.length) {
+    renderHome();
+  }
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
   $$('#mainNav .nav-btn').forEach((b) => {
     const effective = viewName === 'character' ? state.charReturnView : viewName;
@@ -432,10 +435,64 @@ function renderAll() {
   if (state.modalCharId) renderModalBody();
 }
 
+const RECENT_CHARS_STORAGE_KEY = 'hoyo_build_hub_recent_v1';
+
+function getRecentCharIds() {
+  try {
+    const raw = localStorage.getItem(RECENT_CHARS_STORAGE_KEY);
+    const parsed = JSON.parse(raw || '[]');
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string').slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentChar(charId) {
+  if (!charId) return;
+  try {
+    const prev = getRecentCharIds().filter((id) => id !== charId);
+    const next = [charId, ...prev].slice(0, 6);
+    localStorage.setItem(RECENT_CHARS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearRecentChars() {
+  try {
+    localStorage.removeItem(RECENT_CHARS_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
 // =========================================================================
-// VIEW 1: GAME SELECTOR HOME (VISUAL HUB + GLOBAL SEARCH + TOP BUILDS)
+// VIEW 1: GAME SELECTOR HOME (COMMAND CENTER + RECENT + TOP BUILDS)
 // =========================================================================
 function renderHome() {
+  const ratedEntries = state.characters
+    .filter((c) => Boolean(state.userData.builds[c.id]))
+    .map((ch) => ({ ch, build: state.userData.builds[ch.id], evalRes: evaluateBuild(ch, state.userData.builds[ch.id]) }))
+    .sort((a, b) => b.evalRes.score - a.evalRes.score);
+
+  const totalChars = state.characters.length;
+  const totalBuilt = ratedEntries.length;
+  const totalFavs = state.userData.favorites.length;
+  const avgScore = totalBuilt
+    ? Math.round((ratedEntries.reduce((s, e) => s + e.evalRes.score, 0) / totalBuilt) * 10) / 10
+    : 0;
+  const avgRank = totalBuilt ? scoreToRank(avgScore) : null;
+
+  const metricsEl = $('#homeHeroMetrics');
+  if (metricsEl) {
+    metricsEl.innerHTML = `
+      <span class="hero-metric-pill"><strong>${totalChars}</strong> Roster Units</span>
+      <span class="hero-metric-pill"><strong>${totalFavs}</strong> Favorites</span>
+      <span class="hero-metric-pill"><strong>${totalBuilt}</strong> Rated Builds</span>
+      ${avgRank ? `<span class="hero-metric-pill hero-metric-rank" style="--metric-color:${avgRank.color}">Avg <strong style="color:${avgRank.color}">${avgRank.grade}</strong> · ${avgScore}</span>` : ''}
+    `;
+  }
+
   const grid = $('#gameHubGrid');
   grid.innerHTML = GAME_CARDS_INFO.map((info) => {
     const gm = GAME_META[info.id];
@@ -443,6 +500,11 @@ function renderHome() {
     const curatedCount = chars.filter((c) => c.hasGuide).length;
     const favChars = chars.filter((c) => state.userData.favorites.includes(c.id));
     const builtChars = chars.filter((c) => Boolean(state.userData.builds[c.id]));
+    const gameRated = ratedEntries.filter((e) => e.ch.game === info.id);
+    const gameAvgScore = gameRated.length
+      ? Math.round((gameRated.reduce((s, e) => s + e.evalRes.score, 0) / gameRated.length) * 10) / 10
+      : 0;
+    const gameAvgRank = gameRated.length ? scoreToRank(gameAvgScore) : null;
 
     // Showcase 5 portraits per game: user's built/favorite units first, then iconic T0 roster icons
     const showcase = [];
@@ -468,16 +530,20 @@ function renderHome() {
     `).join('');
 
     return `
-      <button type="button" class="game-hub-card" data-open-game="${info.id}" style="--game-accent:${info.accent};--game-glow:${info.glow}">
+      <button type="button" class="game-hub-card" data-card-game="${info.id}" data-open-game="${info.id}" style="--game-accent:${info.accent};--game-accent-2:${info.accentSecondary || info.accent};--game-glow:${info.glow}">
         <div class="hub-banner">
           <img class="hub-banner-img" src="${esc(info.banner)}" alt="${esc(gm.name)}" decoding="async" />
           <div class="hub-banner-overlay"></div>
           <span class="hub-badge">✦ ${esc(info.tag)}</span>
+          ${gameAvgRank ? `<span class="hub-avg-pill" title="Average rating across ${gameRated.length} built ${esc(gm.shortName)} units">Avg <strong style="color:${gameAvgRank.color}">${gameAvgRank.grade}</strong></span>` : ''}
           <div class="hub-roster-strip">${avatarStripHtml}</div>
         </div>
 
         <div class="hub-body">
-          <h3 class="hub-title">${esc(gm.name)}</h3>
+          <div class="hub-title-row">
+            <h3 class="hub-title">${esc(gm.name)}</h3>
+            <span class="hub-theme-tag">${esc(info.themeLabel || '')}</span>
+          </div>
           <p class="hub-desc">${esc(info.desc)}</p>
 
           <div class="hub-stats">
@@ -497,26 +563,77 @@ function renderHome() {
 
           <div class="hub-cta">
             <span>Explore ${esc(gm.shortName)} roster</span>
-            <span class="hub-cta-arrow">→</span>
+            <span class="hub-cta-arrow" aria-hidden="true">→</span>
           </div>
         </div>
       </button>
     `;
   }).join('');
 
-  // Top Rated Builds spotlight (falls back to Featured Meta characters if user has 0 saved builds)
-  const ratedEntries = state.characters
-    .filter((c) => Boolean(state.userData.builds[c.id]))
-    .map((ch) => ({ ch, build: state.userData.builds[ch.id], evalRes: evaluateBuild(ch, state.userData.builds[ch.id]) }))
-    .sort((a, b) => b.evalRes.score - a.evalRes.score);
+  // Recently Viewed Characters (persisted cleanly in localStorage)
+  const recentChars = getRecentCharIds()
+    .map((id) => state.characters.find((c) => c.id === id))
+    .filter(Boolean);
 
+  const recentStripHtml = recentChars.length
+    ? `
+      <div class="home-recent-panel">
+        <div class="home-panel-head">
+          <div class="home-panel-title">
+            <span class="eval-sec-dot dot-accent"></span>
+            <strong>Recently Viewed</strong>
+            <span class="muted" style="font-size:0.77rem">Jump right back where you left off</span>
+          </div>
+          <button type="button" class="home-link-btn muted" id="clearRecentCharsBtn">Clear</button>
+        </div>
+        <div class="home-recent-rail">
+          ${recentChars.map((ch) => {
+            const gm = GAME_META[ch.game];
+            const ub = state.userData.builds[ch.id];
+            const ev = ub ? evaluateBuild(ch, ub) : null;
+            return `
+              <button type="button" class="home-recent-chip" data-jump-char="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
+                ${avatarHtml(ch, 30)}
+                <span class="home-recent-meta">
+                  <strong>${esc(ch.name)}</strong>
+                  <span>${esc(gm.shortName)} · ${esc(ch.element)}</span>
+                </span>
+                ${ev ? `<span class="home-recent-grade" style="color:${ev.rank.color}">${ev.rank.grade}</span>` : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `
+    : '';
+
+  // Top Rated Builds spotlight + Tier Distribution summary
   const hasRated = ratedEntries.length > 0;
+  const tierCounts = { sss: 0, ss: 0, s: 0, other: 0 };
+  for (const e of ratedEntries) {
+    const g = e.evalRes.rank.grade;
+    if (g.startsWith('SSS')) tierCounts.sss++;
+    else if (g.startsWith('SS')) tierCounts.ss++;
+    else if (g.startsWith('S')) tierCounts.s++;
+    else tierCounts.other++;
+  }
+
+  const tierPillsHtml = hasRated
+    ? `
+      <div class="home-tier-summary">
+        ${tierCounts.sss ? `<span class="tier-mini-pill" style="--tier-c:#f472b6"><strong>${tierCounts.sss}</strong> SSS / SSS+</span>` : ''}
+        ${tierCounts.ss ? `<span class="tier-mini-pill" style="--tier-c:#fbbf24"><strong>${tierCounts.ss}</strong> SS / SS+</span>` : ''}
+        ${tierCounts.s ? `<span class="tier-mini-pill" style="--tier-c:#4ade80"><strong>${tierCounts.s}</strong> S / S+</span>` : ''}
+        ${tierCounts.other ? `<span class="tier-mini-pill" style="--tier-c:#94a3b8"><strong>${tierCounts.other}</strong> ≤ A+</span>` : ''}
+      </div>
+    `
+    : '';
+
   const spotlightCards = hasRated
     ? ratedEntries.slice(0, 4).map(({ ch, build, evalRes }) => {
         const gm = GAME_META[ch.game];
-        const info = GAME_CARDS_INFO.find((g) => g.id === ch.game);
         return `
-          <button type="button" class="home-spot-card" data-open-build="${esc(ch.id)}" style="--game-accent:${info?.accent || '#6366f1'}">
+          <button type="button" class="home-spot-card" data-open-build="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
             ${avatarHtml(ch, 44)}
             <div class="home-spot-info">
               <div class="home-spot-top">
@@ -540,10 +657,9 @@ function renderHome() {
         .filter(Boolean)
         .map((ch) => {
           const gm = GAME_META[ch.game];
-          const info = GAME_CARDS_INFO.find((g) => g.id === ch.game);
           const bisWep = ch.build?.weapons?.[0]?.name || '';
           return `
-            <button type="button" class="home-spot-card" data-open-guide="${esc(ch.id)}" style="--game-accent:${info?.accent || '#6366f1'}">
+            <button type="button" class="home-spot-card" data-open-guide="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
               ${avatarHtml(ch, 44)}
               <div class="home-spot-info">
                 <div class="home-spot-top">
@@ -562,18 +678,20 @@ function renderHome() {
           `;
         }).join('');
 
-  const totalChars = state.characters.length;
-  const totalBuilt = ratedEntries.length;
-
   $('#homeQuickStrip').innerHTML = `
+    ${recentStripHtml}
+
     <div class="home-spotlight-panel">
       <div class="home-panel-head">
         <div class="home-panel-title">
           <span class="eval-sec-dot dot-gold"></span>
-          <strong>${hasRated ? 'Your Top Rated Builds' : 'Featured Meta Characters'}</strong>
+          <strong>${hasRated ? 'Saved Builds Summary & Top Rated' : 'Featured Meta Characters'}</strong>
           <span class="muted" style="font-size:0.78rem">${hasRated ? `${totalBuilt} rated across all games` : 'Click any character to inspect their guide'}</span>
         </div>
-        ${hasRated ? `<button type="button" class="home-link-btn" data-go-view="favorites">View all Favorites (${state.userData.favorites.length}) →</button>` : ''}
+        <div class="home-panel-head-right">
+          ${tierPillsHtml}
+          ${hasRated ? `<button type="button" class="home-link-btn" data-go-view="favorites">View all Favorites (${totalFavs}) →</button>` : ''}
+        </div>
       </div>
       <div class="home-spot-grid">
         ${spotlightCards}
@@ -587,9 +705,9 @@ function renderHome() {
         </span>
         <div class="home-action-copy">
           <strong>Import via Enka UID</strong>
-          <span>Auto-pull Showcase stats &amp; rolls</span>
+          <span>Auto-pull Showcase stats &amp; substat rolls</span>
         </div>
-        <span class="home-action-arrow">→</span>
+        <span class="home-action-arrow" aria-hidden="true">→</span>
       </button>
 
       <button type="button" class="home-action-tile" data-go-view="favorites">
@@ -598,9 +716,9 @@ function renderHome() {
         </span>
         <div class="home-action-copy">
           <strong>Favorites &amp; Ranking</strong>
-          <span>${state.userData.favorites.length} saved · ${totalBuilt} rated (B → SSS+)</span>
+          <span>${totalFavs} saved · ${totalBuilt} rated (B → SSS+)</span>
         </div>
-        <span class="home-action-arrow">→</span>
+        <span class="home-action-arrow" aria-hidden="true">→</span>
       </button>
 
       <button type="button" class="home-action-tile" data-go-view="manage">
@@ -608,13 +726,18 @@ function renderHome() {
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
         </span>
         <div class="home-action-copy">
-          <strong>Sync &amp; Backup</strong>
+          <strong>Sync, Guides &amp; Backup</strong>
           <span>${totalChars} units · ${state.stats.memoryMB} MB RAM</span>
         </div>
-        <span class="home-action-arrow">→</span>
+        <span class="home-action-arrow" aria-hidden="true">→</span>
       </button>
     </div>
   `;
+
+  $('#clearRecentCharsBtn')?.addEventListener('click', () => {
+    clearRecentChars();
+    renderHome();
+  });
 }
 
 function renderHomeSearchResults(query) {
@@ -1006,6 +1129,7 @@ function openModal(charId, tab = 'guide', { isBack = false } = {}) {
   state.modalBuildIdx = 0;
   state.piecesEditMode = false;
   state.draftBuild = cloneOrEmptyBuild(ch, state.userData.builds[charId]);
+  recordRecentChar(charId);
 
   renderModalHeader(ch);
   updateModalTabButtons();
@@ -3384,8 +3508,18 @@ function initEvents() {
 
   const homeSearchInput = $('#homeGlobalSearch');
   const homeSearchResults = $('#homeSearchResults');
+  const homeSearchClearBtn = $('#homeSearchClearBtn');
+  const homeSearchKbd = $('#homeSearchKbd');
+  const syncHomeSearchChrome = () => {
+    const hasVal = Boolean(homeSearchInput?.value?.trim());
+    if (homeSearchClearBtn) homeSearchClearBtn.classList.toggle('hidden', !hasVal);
+    if (homeSearchKbd) homeSearchKbd.classList.toggle('hidden', hasVal);
+  };
   if (homeSearchInput && homeSearchResults) {
-    homeSearchInput.addEventListener('input', () => renderHomeSearchResults(homeSearchInput.value));
+    homeSearchInput.addEventListener('input', () => {
+      syncHomeSearchChrome();
+      renderHomeSearchResults(homeSearchInput.value);
+    });
     homeSearchInput.addEventListener('focus', () => {
       if (homeSearchInput.value.trim()) renderHomeSearchResults(homeSearchInput.value);
     });
@@ -3397,11 +3531,20 @@ function initEvents() {
           openModal(first.dataset.jumpChar, 'guide');
           homeSearchResults.classList.add('hidden');
           homeSearchInput.value = '';
+          syncHomeSearchChrome();
         }
       } else if (e.key === 'Escape') {
         homeSearchResults.classList.add('hidden');
+        homeSearchInput.value = '';
+        syncHomeSearchChrome();
         homeSearchInput.blur();
       }
+    });
+    homeSearchClearBtn?.addEventListener('click', () => {
+      homeSearchInput.value = '';
+      homeSearchResults.classList.add('hidden');
+      syncHomeSearchChrome();
+      homeSearchInput.focus();
     });
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.home-search-wrap')) {
@@ -3412,9 +3555,26 @@ function initEvents() {
       if (e.target.closest('[data-jump-char]')) {
         homeSearchResults.classList.add('hidden');
         homeSearchInput.value = '';
+        syncHomeSearchChrome();
       }
     });
   }
+
+  // Global '/' shortcut focuses the active view's search bar (Home, Catalog, or Favorites)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const target =
+      state.activeView === 'home' ? $('#homeGlobalSearch')
+      : state.activeView === 'catalog' ? $('#searchInput')
+      : state.activeView === 'favorites' ? $('#favSearchInput')
+      : null;
+    if (target) {
+      e.preventDefault();
+      target.focus();
+    }
+  });
 
   $('#modalTabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.tab-btn');
