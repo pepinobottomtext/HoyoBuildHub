@@ -74,7 +74,7 @@ const state = {
   stats: { cacheFiles: 0, cacheSizeKB: 0, memoryMB: 0 },
   activeView: 'home',
   selectedGame: null,
-  catalogFilter: { search: '', rarity: 'all', element: 'all', curatedOnly: false },
+  catalogFilter: { search: '', rarity: 'all', element: 'all', curatedOnly: false, sort: 'default' },
   favFilter: { game: 'all', sort: 'score-desc', search: '' },
   enkaGame: 'genshin',
   modalCharId: null,
@@ -195,10 +195,12 @@ function switchView(viewName) {
 
 function openGameCatalog(gameId) {
   state.selectedGame = gameId;
-  state.catalogFilter = { search: '', rarity: 'all', element: 'all', curatedOnly: false };
+  state.catalogFilter = { search: '', rarity: 'all', element: 'all', curatedOnly: false, sort: 'default' };
   $('#searchInput').value = '';
+  $('#catalogSearchClearBtn')?.classList.add('hidden');
   $('#curatedOnlyBtn').classList.remove('active');
   $$('#raritySegGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.rarity === 'all'));
+  $$('#catalogSortGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.csort === 'default'));
 
   $('#rarity5Btn').textContent = gameId === 'zzz' ? 'S-Rank' : '5★';
   $('#rarity4Btn').textContent = gameId === 'zzz' ? 'A-Rank' : '4★';
@@ -817,18 +819,23 @@ function renderCatalog() {
   const gameId = state.selectedGame;
   if (!gameId) return;
   const gm = GAME_META[gameId];
-  const { search, rarity, element, curatedOnly } = state.catalogFilter;
+  const themeInfo = getGameThemeInfo(gameId);
+  const { search, rarity, element, curatedOnly, sort } = state.catalogFilter;
   const q = search.trim().toLowerCase();
+  $('#catalogSearchClearBtn')?.classList.toggle('hidden', !q);
 
   const gameChars = state.characters.filter((c) => c.game === gameId);
+  const ratedInGame = gameChars.filter((c) => Boolean(state.userData.builds[c.id])).length;
 
-  $('#catalogHeader').style.setProperty('--game-accent', getGameAccent(gameId));
-  $('#catalogHeader').innerHTML = `
+  const headerEl = $('#catalogHeader');
+  headerEl.style.setProperty('--game-accent', getGameAccent(gameId));
+  headerEl.innerHTML = `
+    ${themeInfo?.banner ? `<div class="catalog-header-bg" style="background-image:url('${esc(themeInfo.banner)}')" aria-hidden="true"></div>` : ''}
     <div class="catalog-header-left">
       <button type="button" class="btn btn-secondary btn-sm" id="backToGamesBtn">← Switch Game</button>
       <div>
         <h2>${esc(gm.name)}</h2>
-        <div class="muted" style="margin:0;font-size:0.82rem">${gameChars.length} characters in catalog</div>
+        <div class="muted" style="margin:0;font-size:0.82rem">${gameChars.length} characters · ${ratedInGame} rated builds</div>
       </div>
     </div>
     <div class="game-filters" id="quickGameSwitch">
@@ -856,6 +863,13 @@ function renderCatalog() {
   });
 
   filtered.sort((a, b) => {
+    if (sort === 'name') {
+      return a.name.localeCompare(b.name);
+    }
+    if (sort === 'rarity') {
+      if (b.rarity !== a.rarity) return b.rarity - a.rarity;
+      return a.name.localeCompare(b.name);
+    }
     const aBuilt = state.userData.builds[a.id] ? 0 : 1;
     const bBuilt = state.userData.builds[b.id] ? 0 : 1;
     if (aBuilt !== bBuilt) return aBuilt - bBuilt;
@@ -873,7 +887,12 @@ function renderCatalog() {
 
   const grid = $('#catalogGrid');
   if (!filtered.length) {
-    grid.innerHTML = `<div class="empty-state">No characters match the current filters.</div>`;
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1">
+        No characters match the current filters.<br/>
+        <button type="button" class="btn btn-secondary btn-sm" id="resetCatalogFiltersBtn" style="margin-top:10px">Reset Filters</button>
+      </div>`;
+    $('#resetCatalogFiltersBtn')?.addEventListener('click', () => openGameCatalog(gameId));
     return;
   }
 
@@ -1063,10 +1082,10 @@ function renderFavorites() {
               <span class="badge badge-${ch.game}">${esc(gm.shortName)}</span>
               <span class="badge">${esc(ch.element)}</span>
             </div>
-            <div class="muted" style="margin:4px 0 0;font-size:0.82rem">
+            <div class="fav-gear-line muted">
               ${build
-                ? `${esc(build.weapon || 'Weapon not set')} · ${esc(build.primarySet || 'Set not set')}`
-                : esc(ch.role || '')
+                ? `<span class="fav-gear-item">${build.weapon ? renderWeaponThumbHtml(ch.game, build.weapon, 'xs') : ''}<span>${esc(build.weapon || 'Weapon not set')}</span></span><span class="fav-gear-sep">·</span><span class="fav-gear-item">${build.primarySet ? renderSetThumbHtml(ch.game, build.primarySet, 'xs') : ''}<span>${esc(build.primarySet || 'Set not set')}</span></span>`
+                : `<span>${esc(ch.role || '')}</span>`
               }
             </div>
           </div>
@@ -3612,7 +3631,7 @@ async function handleEnkaFetch(e) {
 
   btn.disabled = true;
   btn.textContent = 'Loading...';
-  statusEl.innerHTML = `<p class="muted">Querying Enka.Network...</p>`;
+  statusEl.innerHTML = `<div class="loading-state"><span class="spinner-dot" aria-hidden="true"></span><span>Querying Enka.Network Showcase...</span></div>`;
   resultsEl.innerHTML = '';
 
   try {
@@ -3668,12 +3687,20 @@ async function handleEnkaFetch(e) {
 
       return `
         <div class="fav-row" style="--game-accent:${getGameAccent(game)}">
-          <div>
-            <strong>${esc(ec.name)}</strong>
-            <span class="badge">Lv.${ec.level}</span>
-            <span class="badge">${gm.constellationLabel[0]}${ec.constellation}</span>
-            <div class="muted" style="font-size:0.82rem;margin:4px 0 0">
-              ${esc(ec.build.weapon || 'Weapon not detected')} · ${esc(setLabel || 'Set to complete')}
+          <div class="char-identity">
+            ${match ? avatarHtml(match, 44) : `<div class="char-avatar" style="width:44px;height:44px"><span class="char-avatar-fb">${esc(initials(ec.name))}</span></div>`}
+            <div style="min-width:0">
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                <strong>${esc(ec.name)}</strong>
+                <span class="badge">Lv.${ec.level}</span>
+                <span class="badge">${gm.constellationLabel[0]}${ec.constellation}</span>
+              </div>
+              <div class="fav-gear-line muted">
+                ${ec.build.weapon ? renderWeaponThumbHtml(game, ec.build.weapon, 'xs') : ''}
+                <span>${esc(ec.build.weapon || 'Weapon not detected')}</span>
+                <span class="fav-gear-sep">·</span>
+                <span>${esc(setLabel || 'Set to complete')}</span>
+              </div>
             </div>
           </div>
           <div class="fav-summary-stats">
@@ -3711,7 +3738,7 @@ async function handleEnkaFetch(e) {
       });
     }
   } catch (err) {
-    statusEl.innerHTML = `<div class="suggestion-item prio-high">${esc(err.message)}</div>`;
+    statusEl.innerHTML = `<div class="error-callout">${esc(err.message)}</div>`;
   } finally {
     btn.disabled = false;
     btn.textContent = 'Load Showcase';
@@ -3753,8 +3780,35 @@ function initEvents() {
   let searchTimer = null;
   $('#searchInput').addEventListener('input', (e) => {
     state.catalogFilter.search = e.target.value;
+    $('#catalogSearchClearBtn')?.classList.toggle('hidden', !e.target.value.trim());
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => renderCatalog(), 90);
+  });
+
+  $('#searchInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('#searchInput').value) {
+      e.preventDefault();
+      $('#searchInput').value = '';
+      state.catalogFilter.search = '';
+      $('#catalogSearchClearBtn')?.classList.add('hidden');
+      renderCatalog();
+    }
+  });
+
+  $('#catalogSearchClearBtn')?.addEventListener('click', () => {
+    $('#searchInput').value = '';
+    state.catalogFilter.search = '';
+    $('#catalogSearchClearBtn')?.classList.add('hidden');
+    $('#searchInput').focus();
+    renderCatalog();
+  });
+
+  $('#catalogSortGroup')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.catalogFilter.sort = btn.dataset.csort || 'default';
+    $$('#catalogSortGroup .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    renderCatalog();
   });
 
   $('#raritySegGroup').addEventListener('click', (e) => {
@@ -3778,6 +3832,7 @@ function initEvents() {
     const isOpen = !menu.classList.contains('hidden');
     menu.classList.toggle('hidden', isOpen);
     wrap.classList.toggle('open', !isOpen);
+    $('#elementDropdownBtn').setAttribute('aria-expanded', String(!isOpen));
   });
 
   $('#elementDropdownMenu').addEventListener('click', (e) => {
@@ -3786,6 +3841,7 @@ function initEvents() {
     state.catalogFilter.element = item.dataset.elOpt;
     $('#elementDropdownMenu').classList.add('hidden');
     $('#elementDropdown').classList.remove('open');
+    $('#elementDropdownBtn').setAttribute('aria-expanded', 'false');
     populateElementDropdown();
     renderCatalog();
   });
@@ -4155,7 +4211,7 @@ function initEvents() {
     const out = $('#syncOutput');
     btn.disabled = true;
     btn.textContent = 'Syncing...';
-    out.innerHTML = `<p class="muted">Fetching open-source datasets from GitHub...</p>`;
+    out.innerHTML = `<div class="loading-state"><span class="spinner-dot" aria-hidden="true"></span><span>Fetching open-source datasets from GitHub...</span></div>`;
     try {
       const res = await api('/api/sync', { method: 'POST' });
       await bootstrap();
@@ -4167,7 +4223,7 @@ function initEvents() {
       `;
       showToast('Open-source dataset updated!');
     } catch (err) {
-      out.innerHTML = `<div class="suggestion-item prio-high">${esc(err.message)}</div>`;
+      out.innerHTML = `<div class="error-callout">${esc(err.message)}</div>`;
     } finally {
       btn.disabled = false;
       btn.textContent = 'Sync from GitHub';

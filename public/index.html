@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261210r1" />
+  <link rel="stylesheet" href="/styles.css?v=20261210r2" />
 </head>
 <body>
   <div class="app-shell">
@@ -71,9 +71,10 @@
         <div class="catalog-header" id="catalogHeader"></div>
 
         <div class="filter-bar">
-          <div class="search-wrap">
-            <span class="search-icon">⌕</span>
-            <input type="search" id="searchInput" placeholder="Search character, role, weapon, or set..." />
+          <div class="search-wrap catalog-search-wrap">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input type="text" id="searchInput" autocomplete="off" placeholder="Search character, role, weapon, or set..." aria-label="Search characters in catalog" />
+            <button type="button" class="search-clear-btn hidden" id="catalogSearchClearBtn" title="Clear search" aria-label="Clear search">✕</button>
           </div>
 
           <div class="seg-group" id="raritySegGroup" aria-label="Rarity filter">
@@ -83,11 +84,17 @@
           </div>
 
           <div class="custom-dropdown" id="elementDropdown">
-            <button type="button" class="dropdown-trigger" id="elementDropdownBtn">
+            <button type="button" class="dropdown-trigger" id="elementDropdownBtn" aria-haspopup="listbox" aria-expanded="false">
               <span id="elementDropdownLabel">Element: All</span>
-              <span class="dropdown-caret">▾</span>
+              <span class="dropdown-caret" aria-hidden="true">▾</span>
             </button>
-            <div class="dropdown-menu hidden" id="elementDropdownMenu"></div>
+            <div class="dropdown-menu hidden" id="elementDropdownMenu" role="listbox"></div>
+          </div>
+
+          <div class="seg-group" id="catalogSortGroup" aria-label="Sort characters">
+            <button type="button" class="seg-btn active" data-csort="default" title="Built &amp; meta guides first">Smart</button>
+            <button type="button" class="seg-btn" data-csort="name" title="Alphabetical A to Z">A–Z</button>
+            <button type="button" class="seg-btn" data-csort="rarity" title="Highest rarity first">Rarity</button>
           </div>
 
           <button type="button" class="toggle-chip" id="curatedOnlyBtn" title="Show only characters with detailed curated meta guides">
@@ -277,6 +284,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/app.js?v=20261210r1"></script>
+  <script type="module" src="/app.js?v=20261210r2"></script>
 </body>
 </html>
