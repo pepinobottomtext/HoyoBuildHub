@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261210r4" />
+  <link rel="stylesheet" href="/styles.css?v=20261210r5" />
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar" role="banner">
-      <button type="button" class="brand" id="brandHomeBtn" title="Back to Game Selector" aria-label="HoYo Build Hub Home">
+      <button type="button" class="brand" id="brandHomeBtn" title="Back to Command Center" aria-label="HoYo Build Hub Home">
         <div class="brand-logo" aria-hidden="true">✦</div>
         <div class="brand-copy">
           <div class="brand-title-row">
@@ -21,12 +21,23 @@
       </button>
 
       <nav class="nav-tabs" id="mainNav" aria-label="Main navigation">
-        <button type="button" class="nav-btn active" data-view="home">Games</button>
-        <button type="button" class="nav-btn" data-view="favorites">
-          Favorites &amp; Ranking <span class="pill-count" id="favCountBadge">0</span>
+        <button type="button" class="nav-btn active" data-view="home">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Games</span>
         </button>
-        <button type="button" class="nav-btn" data-view="enka">UID Import (Enka)</button>
-        <button type="button" class="nav-btn" data-view="manage">Sync &amp; Manage</button>
+        <button type="button" class="nav-btn" data-view="favorites">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Favorites &amp; Ranking</span>
+          <span class="pill-count" id="favCountBadge">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="enka">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>UID Import</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="manage">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span>Sync &amp; Manage</span>
+        </button>
       </nav>
     </header>
 
@@ -284,6 +295,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/app.js?v=20261210r4"></script>
+  <script type="module" src="/app.js?v=20261210r5"></script>
 </body>
 </html>

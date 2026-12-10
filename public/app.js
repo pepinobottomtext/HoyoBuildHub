@@ -4,35 +4,35 @@ const GAME_CARDS_INFO = [
   {
     id: 'hsr',
     tag: 'Astral Express · Turn-Based RPG',
-    themeLabel: 'Astral Tech',
+    themeLabel: 'Violet & Blue',
     desc: 'Light Cones, Cavern Relics, Planar Ornaments, SPD breakpoints, and endgame teams.',
     banner: '/banners/hsr.webp',
     featuredIds: ['hsr-acheron', 'hsr-castorice', 'hsr-the-herta', 'hsr-feixiao', 'hsr-sunday'],
-    accent: '#a78bfa',
-    accentSecondary: '#f0c44d',
-    glow: 'rgba(139, 92, 246, 0.34)'
+    accent: '#8b5cf6',
+    accentSecondary: '#60a5fa',
+    glow: 'rgba(139, 92, 246, 0.28)'
   },
   {
     id: 'zzz',
     tag: 'New Eridu · Action RPG',
-    themeLabel: 'Urban Street',
+    themeLabel: 'Orange & Amber',
     desc: 'W-Engines, 4pc + 2pc Drive Discs, Anomaly / Impact / DEF / CRIT targets, and squad comps.',
     banner: '/banners/zzz.webp',
     featuredIds: ['zzz-miyabi', 'zzz-sunbringer', 'zzz-astra-yao', 'zzz-jane-doe', 'zzz-yixuan'],
     accent: '#ff6b1a',
-    accentSecondary: '#f8fafc',
-    glow: 'rgba(255, 107, 26, 0.34)'
+    accentSecondary: '#f59e0b',
+    glow: 'rgba(255, 107, 26, 0.28)'
   },
   {
     id: 'genshin',
     tag: 'Teyvat · Open World RPG',
-    themeLabel: 'Celestial Fantasy',
+    themeLabel: 'Cyan & Teal',
     desc: '5★ & 4★ Weapons, Artifact Sets, multi-role builds, ER/EM thresholds, and Abyss teams.',
     banner: '/banners/genshin.webp',
     featuredIds: ['gi-arlecchino', 'gi-furina', 'gi-mavuika', 'gi-neuvillette', 'gi-citlali'],
-    accent: '#58b4e8',
-    accentSecondary: '#d8b268',
-    glow: 'rgba(216, 178, 104, 0.3)'
+    accent: '#22d3ee',
+    accentSecondary: '#2dd4bf',
+    glow: 'rgba(34, 211, 238, 0.28)'
   }
 ];
 
@@ -375,7 +375,7 @@ function renderPieceSlotThumbHtml(game, setName, slotKey, size = 'lg') {
 
 function getFallbackSkillSvg(label, game) {
   const s = String(label || '').toLowerCase();
-  const color = game === 'zzz' ? '#ff853d' : game === 'hsr' ? '#c4b5fd' : '#e6ca86';
+  const color = game === 'zzz' ? '#ff853d' : game === 'hsr' ? '#a78bfa' : '#22d3ee';
   if (s.includes('core')) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 12 12 22 5 12 12 2"/><circle cx="12" cy="12" r="2.5" fill="${color}"/></svg>`;
   }
@@ -3230,9 +3230,9 @@ function drawTruncText(ctx, text, x, y, maxW) {
 async function generateBuildSummaryCardDataUrl(ch, build, ev) {
   const gm = GAME_META[ch.game];
   const themeMap = {
-    genshin: { bg1: '#0d1526', bg2: '#152238', card: 'rgba(15, 25, 45, 0.86)', accent: '#d8b268', accent2: '#58b4e8', text: '#f7f3e8', muted: '#9eb1c9', banner: '/banners/genshin.webp' },
-    hsr: { bg1: '#0a0c1b', bg2: '#151936', card: 'rgba(18, 22, 46, 0.88)', accent: '#a78bfa', accent2: '#f0c44d', text: '#f2f4ff', muted: '#959ec4', banner: '/banners/hsr.webp' },
-    zzz: { bg1: '#0c0d10', bg2: '#181b22', card: 'rgba(20, 22, 28, 0.9)', accent: '#ff6b1a', accent2: '#f8fafc', text: '#f8fafc', muted: '#9ca3af', banner: '/banners/zzz.webp' }
+    genshin: { bg1: '#081116', bg2: '#102029', card: 'rgba(14, 27, 36, 0.88)', accent: '#22d3ee', accent2: '#2dd4bf', text: '#eef8fa', muted: '#86a6b0', banner: '/banners/genshin.webp' },
+    hsr: { bg1: '#090b16', bg2: '#141930', card: 'rgba(18, 22, 46, 0.88)', accent: '#8b5cf6', accent2: '#60a5fa', text: '#f1f4ff', muted: '#8f9bc2', banner: '/banners/hsr.webp' },
+    zzz: { bg1: '#0c0d10', bg2: '#181b21', card: 'rgba(20, 22, 28, 0.9)', accent: '#ff6b1a', accent2: '#f59e0b', text: '#f8fafc', muted: '#979eaa', banner: '/banners/zzz.webp' }
   };
   const th = themeMap[ch.game] || themeMap.genshin;
 
