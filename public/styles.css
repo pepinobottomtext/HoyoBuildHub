@@ -1,23 +1,136 @@
+/* ============================================================================
+   HOYO BUILD HUB — SHARED DESIGN SYSTEM & PER-GAME THEMING
+   ============================================================================ */
 :root {
   color-scheme: dark;
-  --bg: #0b0e17;
-  --bg-elev: #121726;
-  --bg-card: #171e30;
-  --bg-soft: #1f2840;
-  --border: rgba(148, 163, 184, 0.16);
-  --border-strong: rgba(148, 163, 184, 0.32);
-  --text: #f1f5f9;
+
+  /* Core Dark Surfaces (non-pure-black, differentiated elevation layers) */
+  --bg: #0c0f18;
+  --bg-elev: #131826;
+  --bg-card: #171e2f;
+  --bg-card-hover: #1c2438;
+  --bg-soft: #212a42;
+  --bg-inset: rgba(9, 12, 21, 0.72);
+
+  /* Borders & Elevation */
+  --border: rgba(148, 163, 184, 0.15);
+  --border-strong: rgba(148, 163, 184, 0.3);
+  --border-subtle: rgba(148, 163, 184, 0.09);
+  --shadow-sm: 0 4px 14px rgba(2, 6, 23, 0.28);
+  --shadow: 0 18px 45px rgba(2, 6, 23, 0.45);
+  --shadow-lg: 0 24px 56px rgba(2, 6, 23, 0.62);
+
+  /* Typography & Text Hierarchy */
+  --font-sans: Inter, Geist, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text: #f3f5fa;
+  --text-secondary: #cbd5e1;
   --muted: #94a3b8;
+
+  /* Primary & Semantic Palette */
   --primary: #6366f1;
   --primary-hover: #818cf8;
-  --hsr: #eab308;
-  --zzz: #a3e635;
-  --genshin: #38bdf8;
+  --theme-accent: #818cf8;
+  --theme-accent-2: #58b4e8;
+  --theme-glow: rgba(99, 102, 241, 0.28);
+  --theme-accent-soft: rgba(99, 102, 241, 0.18);
+  --theme-accent-border: rgba(129, 140, 248, 0.45);
   --danger: #f43f5e;
+  --warning: #f59e0b;
   --success: #22c55e;
-  --radius: 14px;
+  --info: #38bdf8;
+
+  /* Canonical HoYoverse Title Accents */
+  --genshin: #58b4e8;
+  --genshin-gold: #d8b268;
+  --genshin-ivory: #f5efe0;
+  --hsr: #a78bfa;
+  --hsr-gold: #f0c44d;
+  --zzz: #ff6b1a;
+  --zzz-light: #ff9a5c;
+
+  /* Spacing Scale (4px / 8px rhythm) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radii & Motion */
+  --radius-xs: 6px;
   --radius-sm: 10px;
-  --shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+  --radius: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ============================================================================
+   PER-GAME THEMES (Genshin: Blue/Ivory/Gold · HSR: Midnight/Violet/Gold · ZZZ: Black/Gray/White/Orange)
+   ============================================================================ */
+:root[data-game-theme="genshin"] {
+  --bg: #0c1220;
+  --bg-elev: #121b2e;
+  --bg-card: #162238;
+  --bg-card-hover: #1b2944;
+  --bg-soft: #203150;
+  --bg-inset: rgba(9, 15, 29, 0.72);
+  --text: #f7f3e8;
+  --text-secondary: #dcd5c5;
+  --muted: #9eb1c9;
+  --border: rgba(235, 222, 192, 0.15);
+  --border-strong: rgba(216, 178, 104, 0.36);
+  --primary: #3b82c4;
+  --primary-hover: #58b4e8;
+  --theme-accent: #d8b268;
+  --theme-accent-2: #58b4e8;
+  --theme-glow: rgba(216, 178, 104, 0.25);
+  --theme-accent-soft: rgba(216, 178, 104, 0.16);
+  --theme-accent-border: rgba(216, 178, 104, 0.48);
+}
+
+:root[data-game-theme="hsr"] {
+  --bg: #090b17;
+  --bg-elev: #111428;
+  --bg-card: #151a33;
+  --bg-card-hover: #1b2140;
+  --bg-soft: #22294e;
+  --bg-inset: rgba(8, 10, 23, 0.76);
+  --text: #f2f4ff;
+  --text-secondary: #cfd5f2;
+  --muted: #959ec4;
+  --border: rgba(167, 139, 250, 0.16);
+  --border-strong: rgba(167, 139, 250, 0.36);
+  --primary: #7c5dfa;
+  --primary-hover: #9d7bff;
+  --theme-accent: #a78bfa;
+  --theme-accent-2: #f0c44d;
+  --theme-glow: rgba(139, 92, 246, 0.32);
+  --theme-accent-soft: rgba(139, 92, 246, 0.2);
+  --theme-accent-border: rgba(167, 139, 250, 0.52);
+}
+
+:root[data-game-theme="zzz"] {
+  --bg: #0c0d10;
+  --bg-elev: #14161b;
+  --bg-card: #191c22;
+  --bg-card-hover: #20242c;
+  --bg-soft: #262b35;
+  --bg-inset: rgba(10, 11, 14, 0.8);
+  --text: #f8fafc;
+  --text-secondary: #d4d8e0;
+  --muted: #9ca3af;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 107, 26, 0.42);
+  --primary: #ff6b1a;
+  --primary-hover: #ff853d;
+  --theme-accent: #ff6b1a;
+  --theme-accent-2: #f8fafc;
+  --theme-glow: rgba(255, 107, 26, 0.3);
+  --theme-accent-soft: rgba(255, 107, 26, 0.18);
+  --theme-accent-border: rgba(255, 107, 26, 0.56);
 }
 
 * {
@@ -26,25 +139,97 @@
 
 body {
   margin: 0;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 75% 40% at 15% -5%, rgba(99, 102, 241, 0.08), transparent 62%),
+    radial-gradient(ellipse 65% 35% at 88% 0%, rgba(56, 189, 248, 0.05), transparent 60%);
+  background-attachment: fixed;
   color: var(--text);
   min-height: 100vh;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-game-theme="genshin"] body {
+  background-image:
+    radial-gradient(ellipse 75% 42% at 12% -6%, rgba(88, 180, 232, 0.13), transparent 62%),
+    radial-gradient(ellipse 65% 38% at 88% -4%, rgba(216, 178, 104, 0.11), transparent 58%);
+}
+
+:root[data-game-theme="hsr"] body {
+  background-image:
+    radial-gradient(ellipse 75% 45% at 15% -6%, rgba(124, 93, 250, 0.16), transparent 60%),
+    radial-gradient(ellipse 60% 35% at 88% 2%, rgba(240, 196, 77, 0.09), transparent 58%);
+}
+
+:root[data-game-theme="zzz"] body {
+  background-image:
+    radial-gradient(ellipse 70% 38% at 10% -6%, rgba(255, 107, 26, 0.13), transparent 58%),
+    radial-gradient(ellipse 55% 30% at 92% 4%, rgba(255, 255, 255, 0.04), transparent 55%);
+}
+
+/* Accessible keyboard focus across all interactive elements */
+:focus-visible {
+  outline: 2px solid var(--theme-accent, var(--primary-hover));
+  outline-offset: 2px;
+}
+
+button:disabled,
+input:disabled,
+textarea:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* Tabular numerals for crisp alignment on stats, ranks, and KPIs */
+.kpi-value,
+.hub-stat-num,
+.rank-ring-sub,
+.rank-chip,
+.pillar-score,
+.target-compare-vals,
+.mini-stat strong,
+.home-spot-score,
+.pill-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(11, 14, 23, 0.45);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 a {
-  color: #7dd3fc;
+  color: var(--theme-accent-2, #7dd3fc);
   text-decoration: none;
+  transition: color 0.14s var(--ease);
 }
 a:hover {
+  color: #fff;
   text-decoration: underline;
 }
 
 .app-shell {
   max-width: 1380px;
   margin: 0 auto;
-  padding: 18px 22px 48px;
+  padding: 16px 24px 52px;
 }
 
 /* TOPBAR */
@@ -53,53 +238,126 @@ a:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 14px 20px;
-  background: #121726;
+  gap: var(--space-4);
+  padding: 12px 18px;
+  background: var(--bg-elev);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   position: sticky;
   top: 12px;
   z-index: 40;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.42);
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+:root[data-game-theme="genshin"] .topbar {
+  border-color: rgba(216, 178, 104, 0.28);
+  box-shadow: 0 12px 32px rgba(4, 10, 24, 0.5), inset 0 1px 0 rgba(245, 239, 224, 0.08);
+}
+
+:root[data-game-theme="hsr"] .topbar {
+  border-color: rgba(167, 139, 250, 0.28);
+  box-shadow: 0 12px 32px rgba(4, 6, 20, 0.55), inset 0 1px 0 rgba(167, 139, 250, 0.1);
+}
+
+:root[data-game-theme="zzz"] .topbar {
+  border-color: rgba(255, 107, 26, 0.34);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 2px 6px 2px 2px;
+  border-radius: 12px;
+  color: inherit;
+  text-align: left;
+  transition: opacity 0.14s ease;
+}
+
+.brand:hover {
+  opacity: 0.94;
 }
 
 .brand-logo {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #6366f1, #ec4899, #eab308);
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #d8b268 100%);
   display: grid;
   place-items: center;
-  font-size: 22px;
+  font-size: 20px;
   color: #fff;
   font-weight: 800;
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 6px 18px var(--theme-glow);
+  flex-shrink: 0;
+  transition: background 0.22s var(--ease), box-shadow 0.22s var(--ease);
+}
+
+:root[data-game-theme="genshin"] .brand-logo {
+  background: linear-gradient(135deg, #3b82c4 0%, #58b4e8 50%, #d8b268 100%);
+}
+
+:root[data-game-theme="hsr"] .brand-logo {
+  background: linear-gradient(135deg, #5b3df5 0%, #a78bfa 60%, #f0c44d 100%);
+}
+
+:root[data-game-theme="zzz"] .brand-logo {
+  background: linear-gradient(135deg, #ff6b1a 0%, #ff8c3a 70%, #f8fafc 100%);
+  color: #0c0d10;
+  border-radius: 8px;
+}
+
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 1.18rem;
-  letter-spacing: -0.02em;
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--text);
 }
 
 .brand-sub {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--muted);
+}
+
+.active-game-chip {
+  font-size: 0.67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  line-height: 1.3;
+}
+
+.active-game-chip.hidden {
+  display: none;
 }
 
 .nav-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .nav-btn {
@@ -108,32 +366,42 @@ a:hover {
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: 8px 14px;
-  font-size: 0.9rem;
+  font-size: 0.87rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  transition: all 0.16s ease;
+  gap: 7px;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 
 .nav-btn:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.055);
 }
 
 .nav-btn.active {
   color: #fff;
-  background: rgba(99, 102, 241, 0.22);
-  border-color: rgba(129, 140, 248, 0.45);
+  background: var(--theme-accent-soft);
+  border-color: var(--theme-accent-border);
+}
+
+:root[data-game-theme="zzz"] .nav-btn.active {
+  border-radius: 8px;
 }
 
 .pill-count {
   background: var(--primary);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 800;
   padding: 1px 7px;
   border-radius: 999px;
+  line-height: 1.4;
+}
+
+:root[data-game-theme="zzz"] .pill-count {
+  color: #0c0d10;
 }
 
 /* VIEWS */
@@ -811,6 +1079,12 @@ a:hover {
 .seg-btn.active {
   background: var(--primary);
   color: #fff;
+  box-shadow: 0 2px 8px -2px var(--theme-glow);
+}
+
+:root[data-game-theme="zzz"] .seg-btn.active {
+  color: #0c0d10;
+  font-weight: 800;
 }
 
 .custom-dropdown {
@@ -1008,9 +1282,9 @@ a:hover {
   border-color: var(--primary);
 }
 
-.game-pill.game-hsr.active { background: rgba(234, 179, 8, 0.22); border-color: var(--hsr); color: #fde047; }
-.game-pill.game-zzz.active { background: rgba(163, 230, 53, 0.18); border-color: var(--zzz); color: #d9f99d; }
-.game-pill.game-genshin.active { background: rgba(56, 189, 248, 0.2); border-color: var(--genshin); color: #7dd3fc; }
+.game-pill.game-hsr.active { background: rgba(139, 92, 246, 0.24); border-color: var(--hsr); color: #ddd6fe; }
+.game-pill.game-zzz.active { background: rgba(255, 107, 26, 0.22); border-color: var(--zzz); color: #ffb380; }
+.game-pill.game-genshin.active { background: rgba(88, 180, 232, 0.2); border-color: var(--genshin-gold); color: var(--genshin-ivory); }
 
 input, select, textarea {
   background-color: var(--bg-elev);
@@ -1202,13 +1476,13 @@ input:focus, select:focus, textarea:focus {
   line-height: 1.3;
 }
 
-.badge-hsr { background: rgba(234, 179, 8, 0.18); color: #fde047; }
-.badge-zzz { background: rgba(163, 230, 53, 0.16); color: #bef264; }
-.badge-genshin { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
-.badge-tier { background: rgba(236, 72, 153, 0.18); color: #f9a8d4; }
-.badge-curated { background: rgba(34, 197, 94, 0.16); color: #86efac; }
-.badge-rarity-5 { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-.badge-rarity-4 { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+.badge-hsr { background: rgba(139, 92, 246, 0.2); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.28); }
+.badge-zzz { background: rgba(255, 107, 26, 0.2); color: #ffb380; border: 1px solid rgba(255, 107, 26, 0.34); }
+.badge-genshin { background: rgba(88, 180, 232, 0.16); color: var(--genshin-ivory); border: 1px solid rgba(216, 178, 104, 0.34); }
+.badge-tier { background: rgba(240, 196, 77, 0.16); color: #fde68a; border: 1px solid rgba(240, 196, 77, 0.28); }
+.badge-curated { background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.24); }
+.badge-rarity-5 { background: rgba(216, 178, 104, 0.2); color: #f6dc9b; border: 1px solid rgba(216, 178, 104, 0.32); }
+.badge-rarity-4 { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.28); }
 
 .card-preview {
   font-size: 0.8rem;
@@ -1458,22 +1732,34 @@ input[data-stat]::-webkit-outer-spin-button {
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: 9px 15px;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  transition: all 0.15s ease;
+  gap: 7px;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease), transform 0.12s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .btn-primary {
   background: var(--primary);
   color: #fff;
+  box-shadow: 0 4px 14px -4px var(--theme-glow);
 }
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
+  box-shadow: 0 6px 18px -4px var(--theme-glow);
+}
+
+:root[data-game-theme="zzz"] .btn-primary {
+  color: #0c0d10;
+  font-weight: 800;
+  border-radius: 8px;
 }
 
 .btn-secondary {
@@ -1481,7 +1767,8 @@ input[data-stat]::-webkit-outer-spin-button {
   color: var(--text);
   border-color: var(--border);
 }
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-card-hover);
   border-color: var(--border-strong);
 }
 
@@ -1490,9 +1777,14 @@ input[data-stat]::-webkit-outer-spin-button {
   color: #fda4af;
   border-color: rgba(244, 63, 94, 0.35);
 }
+.btn-danger:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.24);
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #fff;
+}
 
 .btn-sm {
-  padding: 6px 11px;
+  padding: 6px 12px;
   font-size: 0.8rem;
 }
 
@@ -1687,8 +1979,17 @@ input[data-stat]::-webkit-outer-spin-button {
 
 .tab-btn.active {
   color: #fff;
-  background: rgba(99, 102, 241, 0.24);
-  border-color: rgba(129, 140, 248, 0.55);
+  background: var(--theme-accent-soft);
+  border-color: var(--theme-accent-border);
+}
+
+:root[data-game-theme="genshin"] .tab-btn.active {
+  color: var(--genshin-ivory);
+}
+
+:root[data-game-theme="zzz"] .tab-btn.active {
+  border-radius: 7px;
+  color: #fff;
 }
 
 .char-page-body {
@@ -4224,11 +4525,76 @@ input[data-stat]::-webkit-outer-spin-button {
 
 .empty-state {
   text-align: center;
-  padding: 40px 20px;
+  padding: 40px 24px;
   color: var(--muted);
-  background: var(--bg-card);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-elev));
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  line-height: 1.6;
+}
+
+.empty-state strong {
+  color: var(--text);
+}
+
+/* Loading & Error state utilities */
+.loading-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+
+.spinner-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(148, 163, 184, 0.25);
+  border-top-color: var(--theme-accent, var(--primary-hover));
+  animation: hoyoSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes hoyoSpin {
+  to { transform: rotate(360deg); }
+}
+
+.error-callout {
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  border-left: 3px solid var(--danger);
+  color: #fecdd3;
+  font-size: 0.85rem;
+}
+
+/* Subtle per-game motif accents on cards & headers */
+:root[data-game-theme="genshin"] .char-card::before,
+:root[data-game-theme="genshin"] .catalog-header {
+  border-color: rgba(216, 178, 104, 0.38);
+}
+
+:root[data-game-theme="genshin"] .char-card::before {
+  background: linear-gradient(90deg, var(--genshin), var(--genshin-gold), var(--genshin-ivory));
+}
+
+:root[data-game-theme="hsr"] .char-card::before {
+  background: linear-gradient(90deg, var(--hsr), var(--hsr-gold));
+}
+
+:root[data-game-theme="zzz"] .char-card {
+  border-radius: 10px;
+}
+
+:root[data-game-theme="zzz"] .char-card::before {
+  height: 4px;
+  background: repeating-linear-gradient(-45deg, var(--zzz) 0 10px, #ff9a5c 10px 14px);
 }
 
 @media (max-width: 1020px) {

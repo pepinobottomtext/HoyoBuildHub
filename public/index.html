@@ -4,26 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261210g" />
+  <link rel="stylesheet" href="/styles.css?v=20261210r1" />
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
-      <div class="brand" id="brandHomeBtn" title="Back to Game Selector">
-        <div class="brand-logo">✦</div>
-        <div>
-          <h1>HoYo Build Hub</h1>
+    <header class="topbar" role="banner">
+      <button type="button" class="brand" id="brandHomeBtn" title="Back to Game Selector" aria-label="HoYo Build Hub Home">
+        <div class="brand-logo" aria-hidden="true">✦</div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1>HoYo Build Hub</h1>
+            <span class="active-game-chip hidden" id="activeGameChip"></span>
+          </div>
           <p class="brand-sub">Honkai: Star Rail · Zenless Zone Zero · Genshin Impact</p>
         </div>
-      </div>
+      </button>
 
-      <nav class="nav-tabs" id="mainNav">
-        <button class="nav-btn active" data-view="home">Games</button>
-        <button class="nav-btn" data-view="favorites">
-          Favorites & Ranking <span class="pill-count" id="favCountBadge">0</span>
+      <nav class="nav-tabs" id="mainNav" aria-label="Main navigation">
+        <button type="button" class="nav-btn active" data-view="home">Games</button>
+        <button type="button" class="nav-btn" data-view="favorites">
+          Favorites &amp; Ranking <span class="pill-count" id="favCountBadge">0</span>
         </button>
-        <button class="nav-btn" data-view="enka">UID Import (Enka)</button>
-        <button class="nav-btn" data-view="manage">Sync & Manage</button>
+        <button type="button" class="nav-btn" data-view="enka">UID Import (Enka)</button>
+        <button type="button" class="nav-btn" data-view="manage">Sync &amp; Manage</button>
       </nav>
     </header>
 
@@ -262,8 +265,8 @@
     <div class="confirm-dialog" id="updateConfirmContent"></div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/app.js?v=20261210g"></script>
+  <script type="module" src="/app.js?v=20261210r1"></script>
 </body>
 </html>

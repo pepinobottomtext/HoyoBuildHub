@@ -4,31 +4,63 @@ const GAME_CARDS_INFO = [
   {
     id: 'hsr',
     tag: 'Astral Express · Turn-Based RPG',
+    themeLabel: 'Astral Tech',
     desc: 'Light Cones, Cavern Relics, Planar Ornaments, SPD breakpoints, and endgame teams.',
     banner: '/banners/hsr.webp',
     featuredIds: ['hsr-acheron', 'hsr-castorice', 'hsr-the-herta', 'hsr-feixiao', 'hsr-sunday'],
-    accent: '#eab308',
-    glow: 'rgba(234, 179, 8, 0.28)'
+    accent: '#a78bfa',
+    accentSecondary: '#f0c44d',
+    glow: 'rgba(139, 92, 246, 0.34)'
   },
   {
     id: 'zzz',
     tag: 'New Eridu · Action RPG',
+    themeLabel: 'Urban Street',
     desc: 'W-Engines, 4pc + 2pc Drive Discs, Anomaly / Impact / DEF / CRIT targets, and squad comps.',
     banner: '/banners/zzz.webp',
     featuredIds: ['zzz-miyabi', 'zzz-sunbringer', 'zzz-astra-yao', 'zzz-jane-doe', 'zzz-yixuan'],
-    accent: '#a3e635',
-    glow: 'rgba(163, 230, 53, 0.25)'
+    accent: '#ff6b1a',
+    accentSecondary: '#f8fafc',
+    glow: 'rgba(255, 107, 26, 0.34)'
   },
   {
     id: 'genshin',
     tag: 'Teyvat · Open World RPG',
+    themeLabel: 'Celestial Fantasy',
     desc: '5★ & 4★ Weapons, Artifact Sets, multi-role builds, ER/EM thresholds, and Abyss teams.',
     banner: '/banners/genshin.webp',
     featuredIds: ['gi-arlecchino', 'gi-furina', 'gi-mavuika', 'gi-neuvillette', 'gi-citlali'],
-    accent: '#38bdf8',
-    glow: 'rgba(56, 189, 248, 0.28)'
+    accent: '#58b4e8',
+    accentSecondary: '#d8b268',
+    glow: 'rgba(216, 178, 104, 0.3)'
   }
 ];
+
+function getGameThemeInfo(gameId) {
+  return GAME_CARDS_INFO.find((g) => g.id === gameId) || null;
+}
+
+function getGameAccent(gameId) {
+  return getGameThemeInfo(gameId)?.accent || GAME_META[gameId]?.accent || '#6366f1';
+}
+
+function applyActiveGameTheme(gameId) {
+  const root = document.documentElement;
+  const chip = $('#activeGameChip');
+  if (gameId && GAME_META[gameId]) {
+    root.dataset.gameTheme = gameId;
+    if (chip) {
+      chip.textContent = GAME_META[gameId].shortName;
+      chip.className = `active-game-chip badge-${gameId}`;
+    }
+  } else {
+    delete root.dataset.gameTheme;
+    if (chip) {
+      chip.textContent = '';
+      chip.className = 'active-game-chip hidden';
+    }
+  }
+}
 
 const state = {
   characters: [],
@@ -140,6 +172,14 @@ function switchView(viewName) {
     state.charHistory = [];
   }
   state.activeView = viewName;
+  if (viewName === 'catalog' && state.selectedGame) {
+    applyActiveGameTheme(state.selectedGame);
+  } else if (viewName === 'character' && state.modalCharId) {
+    const ch = state.characters.find((c) => c.id === state.modalCharId);
+    applyActiveGameTheme(ch?.game || null);
+  } else {
+    applyActiveGameTheme(null);
+  }
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
   $$('#mainNav .nav-btn').forEach((b) => {
     const effective = viewName === 'character' ? state.charReturnView : viewName;
@@ -313,7 +353,7 @@ function renderPieceSlotThumbHtml(game, setName, slotKey, size = 'lg') {
 
 function getFallbackSkillSvg(label, game) {
   const s = String(label || '').toLowerCase();
-  const color = game === 'zzz' ? '#bef264' : game === 'hsr' ? '#fde047' : '#7dd3fc';
+  const color = game === 'zzz' ? '#ff853d' : game === 'hsr' ? '#c4b5fd' : '#e6ca86';
   if (s.includes('core')) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 12 12 22 5 12 12 2"/><circle cx="12" cy="12" r="2.5" fill="${color}"/></svg>`;
   }
@@ -659,7 +699,7 @@ function renderCatalog() {
 
   const gameChars = state.characters.filter((c) => c.game === gameId);
 
-  $('#catalogHeader').style.setProperty('--game-accent', gm.accent);
+  $('#catalogHeader').style.setProperty('--game-accent', getGameAccent(gameId));
   $('#catalogHeader').innerHTML = `
     <div class="catalog-header-left">
       <button type="button" class="btn btn-secondary btn-sm" id="backToGamesBtn">← Switch Game</button>
@@ -722,7 +762,7 @@ function renderCatalog() {
     const bisSet = ch.build?.sets?.[0]?.name || null;
 
     return `
-      <article class="char-card" data-id="${esc(ch.id)}" style="--game-accent:${gm.accent}">
+      <article class="char-card" data-id="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
         <div class="card-top">
           <div class="char-identity">
             ${avatarHtml(ch, 48)}
@@ -891,7 +931,7 @@ function renderFavorites() {
       : `<div class="muted" style="margin:0">No build entered yet — click "Set Up Build" to rate it from B to SSS+.</div>`;
 
     return `
-      <div class="fav-row" style="--game-accent:${gm.accent}">
+      <div class="fav-row" style="--game-accent:${getGameAccent(ch.game)}">
         <div class="char-identity">
           ${avatarHtml(ch, 46)}
           <div style="min-width:0">
@@ -2963,7 +3003,7 @@ async function handleEnkaFetch(e) {
       const setLabel = [ec.build.primarySet, ec.build.secondarySet].filter(Boolean).join(' + ');
 
       return `
-        <div class="fav-row" style="--game-accent:${gm.accent}">
+        <div class="fav-row" style="--game-accent:${getGameAccent(game)}">
           <div>
             <strong>${esc(ec.name)}</strong>
             <span class="badge">Lv.${ec.level}</span>
@@ -3171,7 +3211,7 @@ function initEvents() {
       closeModal();
       if (g) {
         state.enkaGame = g;
-        $$('#enkaGameTabs .game-pill').forEach((b) => b.classList.toggle('active', b.dataset.game === g));
+        $$('#enkaGamePicker .game-pill').forEach((b) => b.classList.toggle('active', b.dataset.enkaGame === g));
         $('#enkaUid').value = state.userData.lastUid?.[g] || '';
       }
       switchView('enka');
