@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261210f" />
+  <link rel="stylesheet" href="/styles.css?v=20261210g" />
 </head>
 <body>
   <div class="app-shell">
@@ -90,12 +90,18 @@
       <section id="view-favorites" class="view">
         <div class="kpi-row" id="favKpis"></div>
 
-        <div class="toolbar">
+        <div class="fav-filter-bar">
+          <div class="search-wrap fav-search-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="favSearchInput" autocomplete="off" placeholder="Search favorite by name, element, weapon, or rank..." />
+            <button type="button" class="search-clear-btn hidden" id="favSearchClearBtn" title="Clear search" aria-label="Clear search">✕</button>
+          </div>
+
           <div class="game-filters" id="favGameFilters">
             <button class="game-pill active" data-game="all">All</button>
-            <button class="game-pill game-hsr" data-game="hsr">Honkai: Star Rail</button>
-            <button class="game-pill game-zzz" data-game="zzz">Zenless Zone Zero</button>
-            <button class="game-pill game-genshin" data-game="genshin">Genshin Impact</button>
+            <button class="game-pill game-hsr" data-game="hsr">HSR</button>
+            <button class="game-pill game-zzz" data-game="zzz">ZZZ</button>
+            <button class="game-pill game-genshin" data-game="genshin">Genshin</button>
           </div>
 
           <div class="seg-group" id="favSortGroup">
@@ -105,6 +111,7 @@
           </div>
         </div>
 
+        <div class="section-meta" id="favMeta"></div>
         <div class="fav-list" id="favoritesList"></div>
       </section>
 
@@ -257,6 +264,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261210f"></script>
+  <script type="module" src="/app.js?v=20261210g"></script>
 </body>
 </html>

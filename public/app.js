@@ -43,7 +43,7 @@ const state = {
   activeView: 'home',
   selectedGame: null,
   catalogFilter: { search: '', rarity: 'all', element: 'all', curatedOnly: false },
-  favFilter: { game: 'all', sort: 'score-desc' },
+  favFilter: { game: 'all', sort: 'score-desc', search: '' },
   enkaGame: 'genshin',
   modalCharId: null,
   modalTab: 'guide',
@@ -814,7 +814,27 @@ function renderFavorites() {
     </div>
   `;
 
-  let list = evaluated.filter((x) => state.favFilter.game === 'all' || x.ch.game === state.favFilter.game);
+  const q = String(state.favFilter.search || '').trim().toLowerCase();
+  const clearBtn = $('#favSearchClearBtn');
+  if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+
+  let list = evaluated.filter((x) => {
+    if (state.favFilter.game !== 'all' && x.ch.game !== state.favFilter.game) return false;
+    if (!q) return true;
+    const hay = [
+      x.ch.name,
+      x.ch.element,
+      x.ch.role || '',
+      GAME_META[x.ch.game]?.name || '',
+      GAME_META[x.ch.game]?.shortName || '',
+      x.build?.weapon || '',
+      x.build?.primarySet || '',
+      x.evalRes?.rank?.grade || ''
+    ]
+      .join(' ')
+      .toLowerCase();
+    return hay.includes(q);
+  });
   if (state.favFilter.sort === 'score-desc') {
     list.sort((a, b) => (b.evalRes?.score ?? -1) - (a.evalRes?.score ?? -1));
   } else if (state.favFilter.sort === 'score-asc') {
@@ -823,13 +843,38 @@ function renderFavorites() {
     list.sort((a, b) => a.ch.name.localeCompare(b.ch.name));
   }
 
+  const favMeta = $('#favMeta');
+  if (favMeta) {
+    const gameLabel = state.favFilter.game === 'all' ? 'all games' : GAME_META[state.favFilter.game]?.name || state.favFilter.game;
+    favMeta.innerHTML = `
+      <span>Showing <strong>${list.length}</strong> of ${favChars.length} favorites (${esc(gameLabel)}${q ? ` · matching "${esc(state.favFilter.search.trim())}"` : ''})</span>
+      <span>Click <strong>Edit Build</strong> or <strong>Guide</strong> to inspect full details</span>
+    `;
+  }
+
   const container = $('#favoritesList');
   if (!list.length) {
-    container.innerHTML = `
-      <div class="empty-state">
-        No favorites found for this filter.<br/>
-        Pick a game from Home or import your profile via <strong>UID Import (Enka.Network)</strong>!
-      </div>`;
+    if (q || state.favFilter.game !== 'all') {
+      container.innerHTML = `
+        <div class="empty-state">
+          No favorites matching ${q ? `<strong>"${esc(state.favFilter.search.trim())}"</strong>` : 'this filter'}.<br/>
+          <button type="button" class="btn btn-secondary btn-sm" id="resetFavFiltersBtn" style="margin-top:10px">Reset Filters</button>
+        </div>`;
+      $('#resetFavFiltersBtn')?.addEventListener('click', () => {
+        state.favFilter.search = '';
+        state.favFilter.game = 'all';
+        const inp = $('#favSearchInput');
+        if (inp) inp.value = '';
+        $$('#favGameFilters .game-pill').forEach((p) => p.classList.toggle('active', p.dataset.game === 'all'));
+        renderFavorites();
+      });
+    } else {
+      container.innerHTML = `
+        <div class="empty-state">
+          No favorites saved yet.<br/>
+          Pick a game from Home or import your profile via <strong>UID Import (Enka.Network)</strong>!
+        </div>`;
+    }
     return;
   }
 
@@ -3040,6 +3085,33 @@ function initEvents() {
     populateElementDropdown();
     renderCatalog();
   });
+
+  const favSearchInput = $('#favSearchInput');
+  const favSearchClearBtn = $('#favSearchClearBtn');
+  if (favSearchInput) {
+    favSearchInput.addEventListener('input', (e) => {
+      state.favFilter.search = e.target.value;
+      renderFavorites();
+    });
+    favSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && favSearchInput.value) {
+        e.preventDefault();
+        favSearchInput.value = '';
+        state.favFilter.search = '';
+        renderFavorites();
+      }
+    });
+  }
+  if (favSearchClearBtn) {
+    favSearchClearBtn.addEventListener('click', () => {
+      state.favFilter.search = '';
+      if (favSearchInput) {
+        favSearchInput.value = '';
+        favSearchInput.focus();
+      }
+      renderFavorites();
+    });
+  }
 
   $('#favGameFilters').addEventListener('click', (e) => {
     const btn = e.target.closest('.game-pill');
