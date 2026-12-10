@@ -60,6 +60,9 @@ function applyActiveGameTheme(gameId) {
       chip.className = 'active-game-chip hidden';
     }
   }
+  $$('[data-sidebar-game]').forEach((btn) => {
+    btn.classList.toggle('active', Boolean(gameId && btn.dataset.sidebarGame === gameId));
+  });
 }
 
 const state = {
@@ -202,10 +205,7 @@ function switchView(viewName) {
   }
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
   $$('#mainNav .nav-btn').forEach((b) => {
-    const effective = viewName === 'character' ? state.charReturnView : viewName;
-    const isMatch =
-      b.dataset.view === effective ||
-      (effective === 'catalog' && b.dataset.view === 'home');
+    const isMatch = viewName !== 'character' && viewName !== 'catalog' && b.dataset.view === viewName;
     b.classList.toggle('active', isMatch);
   });
 }

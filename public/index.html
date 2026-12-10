@@ -4,47 +4,82 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261210r8" />
+  <link rel="stylesheet" href="/styles.css?v=20261210r10" />
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar" role="banner">
-      <button type="button" class="brand" id="brandHomeBtn" title="Back to Command Center" aria-label="HoYo Build Hub Home">
-        <div class="brand-logo" aria-hidden="true">✦</div>
-        <div class="brand-copy">
-          <div class="brand-title-row">
-            <h1>HoYo Build Hub</h1>
-            <span class="active-game-chip hidden" id="activeGameChip"></span>
+    <aside class="sidebar" role="banner" aria-label="Main Sidebar">
+      <div class="sidebar-top">
+        <button type="button" class="brand" id="brandHomeBtn" title="Back to Command Center" aria-label="HoYo Build Hub Home">
+          <div class="brand-logo" aria-hidden="true">✦</div>
+          <div class="brand-copy">
+            <div class="brand-title-row">
+              <h1>HoYo Build Hub</h1>
+            </div>
+            <p class="brand-sub">Build &amp; Rank Companion</p>
           </div>
-          <p class="brand-sub">Honkai: Star Rail · Zenless Zone Zero · Genshin Impact</p>
+        </button>
+        <span class="active-game-chip hidden" id="activeGameChip"></span>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Navigation</div>
+        <nav class="nav-tabs" id="mainNav" aria-label="Main navigation">
+          <button type="button" class="nav-btn active" data-view="home">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span class="nav-btn-label">Command Center</span>
+          </button>
+          <button type="button" class="nav-btn" data-view="favorites">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span class="nav-btn-label">Favorites &amp; Ranking</span>
+            <span class="pill-count" id="favCountBadge">0</span>
+          </button>
+          <button type="button" class="nav-btn" data-view="enka">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="nav-btn-label">UID Import</span>
+          </button>
+          <button type="button" class="nav-btn" data-view="manage">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span class="nav-btn-label">Sync &amp; Manage</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-section sidebar-games-section">
+        <div class="sidebar-section-label">Games</div>
+        <div class="sidebar-games-list" aria-label="Game rosters">
+          <button type="button" class="sidebar-game-btn" data-open-game="hsr" data-sidebar-game="hsr" style="--sb-accent:#8b5cf6;--sb-soft:rgba(139,92,246,0.14);--sb-border:rgba(139,92,246,0.42)">
+            <span class="sidebar-game-dot" aria-hidden="true"></span>
+            <span class="sidebar-game-name">Honkai: Star Rail</span>
+            <span class="sidebar-game-tag">HSR</span>
+          </button>
+          <button type="button" class="sidebar-game-btn" data-open-game="zzz" data-sidebar-game="zzz" style="--sb-accent:#ff6b1a;--sb-soft:rgba(255,107,26,0.14);--sb-border:rgba(255,107,26,0.45)">
+            <span class="sidebar-game-dot" aria-hidden="true"></span>
+            <span class="sidebar-game-name">Zenless Zone Zero</span>
+            <span class="sidebar-game-tag">ZZZ</span>
+          </button>
+          <button type="button" class="sidebar-game-btn" data-open-game="genshin" data-sidebar-game="genshin" style="--sb-accent:#22d3ee;--sb-soft:rgba(34,211,238,0.13);--sb-border:rgba(34,211,238,0.42)">
+            <span class="sidebar-game-dot" aria-hidden="true"></span>
+            <span class="sidebar-game-name">Genshin Impact</span>
+            <span class="sidebar-game-tag">GI</span>
+          </button>
         </div>
-      </button>
+      </div>
 
-      <nav class="nav-tabs" id="mainNav" aria-label="Main navigation">
-        <button type="button" class="nav-btn active" data-view="home">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          <span>Games</span>
-        </button>
-        <button type="button" class="nav-btn" data-view="favorites">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          <span>Favorites &amp; Ranking</span>
-          <span class="pill-count" id="favCountBadge">0</span>
-        </button>
-        <button type="button" class="nav-btn" data-view="enka">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>UID Import</span>
-        </button>
-        <button type="button" class="nav-btn" data-view="manage">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-          <span>Sync &amp; Manage</span>
-        </button>
-      </nav>
-    </header>
+      <div class="sidebar-footer">
+        <div class="sidebar-hint-row">
+          <span class="sidebar-kbd">/</span>
+          <span>Quick search on Home</span>
+        </div>
+        <div class="sidebar-meta-line">Rating Engine · B → SSS+</div>
+      </div>
+    </aside>
 
-    <!-- NON-BLOCKING IN-APP UPDATE BANNER -->
-    <div id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"></div>
+    <div class="app-workspace">
+      <!-- NON-BLOCKING IN-APP UPDATE BANNER -->
+      <div id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"></div>
 
-    <main class="main-content">
+      <main class="main-content">
       <!-- VIEW 1: GAME SELECTOR HOME -->
       <section id="view-home" class="view active">
         <div class="home-hero">
@@ -296,7 +331,8 @@
           <div class="char-page-body" id="modalBody"></div>
         </div>
       </section>
-    </main>
+      </main>
+    </div>
   </div>
 
   <!-- MANUAL UPDATE INSTALL CONFIRMATION DIALOG -->
@@ -306,6 +342,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/app.js?v=20261210r6"></script>
+  <script type="module" src="/app.js?v=20261210r10"></script>
 </body>
 </html>
