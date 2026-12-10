@@ -1,6 +1,6 @@
 {
   "name": "hoyo-build-hub-desktop",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "HoYo Build Hub — Build Guides, Teams, Enka UID Importer & B-to-SSS+ Rating for Genshin Impact, Honkai: Star Rail, and Zenless Zone Zero",
   "author": "HoYo Build Hub",
   "main": "main.cjs",
