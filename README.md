@@ -35,6 +35,7 @@
 HoYo Build Hub is designed to be **self-contained, private, and effortless**:
 
 - **Zero Prerequisites:** Everything required to run the app is bundled directly inside the Windows installer and the Linux AppImage — no external runtimes, accounts, or logins required.
+- **Built-in In-App Auto-Updater:** Checks for new GitHub Releases silently at startup and shows an optional, non-blocking update banner. Downloads run in the background while you continue using the app, require your manual confirmation before installing, and replace the AppImage/cleanup installers cleanly with zero duplicate files.
 - **Automatic Community Catalog Sync:** Ships pre-loaded with the full 290+ character roster and refreshes automatically in the background every 24 hours from verified open-source community datasets (plus an on-demand **Sync & Manage** button whenever a new patch releases).
 - **100% Local Storage & Offline Icon Cache:** Favorites, personal builds, and downloaded game icons are cached locally on disk for instant loading and smooth offline browsing.
 - **Private by Default:** Your builds stay on your machine. The only external personal request occurs when you explicitly fetch your public Character Showcase from [Enka.Network](https://enka.network).
@@ -88,8 +89,8 @@ Open the **Artifacts / Relics / Drive Discs & Substat Roll Map** tab to inspect:
 
 ![Artifacts and Substat Roll Map](docs/screenshots/06-artifact-rolls.png)
 
-### 7. Backup & On-Demand Sync
-Open **Sync & Manage** to refresh community datasets on demand, add custom personal guides, or **Export / Import** a JSON backup of all your favorites and builds.
+### 7. In-App Updates, Backup & On-Demand Sync
+Open **Sync & Manage** to check for app updates anytime, refresh community character datasets on demand, add custom personal guides, or **Export / Import** a JSON backup of all your favorites and builds.
 
 ---
 
@@ -99,7 +100,7 @@ Download the latest release for your operating system from the **[Releases](http
 
 ### Windows (Windows 10 / 11 — 64-bit)
 
-1. Download **`HoYo-Build-Hub-Setup-1.0.0.exe`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
+1. Download **`HoYo-Build-Hub-Setup-1.1.0.exe`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
 2. Double-click the installer to launch the setup wizard.
    - *Note:* Because this is an independent open-source app without a commercial code-signing certificate, **Windows SmartScreen** may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** to proceed.
 3. Choose your preferred installation folder and finish the setup. Shortcuts are created automatically in the **Start Menu** and on the **Desktop**.
@@ -113,14 +114,14 @@ Download the latest release for your operating system from the **[Releases](http
 
 ### Linux (x86_64 — AppImage)
 
-1. Download **`HoYo-Build-Hub-1.0.0-x86_64.AppImage`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
+1. Download **`HoYo-Build-Hub-1.1.0-x86_64.AppImage`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
 2. Make the file executable:
    - **Via File Manager:** Right-click the `.AppImage` → **Properties → Permissions** → check **Allow executing file as program**.
    - **Via Terminal:**
      ```bash
-     chmod +x HoYo-Build-Hub-1.0.0-x86_64.AppImage
+     chmod +x HoYo-Build-Hub-1.1.0-x86_64.AppImage
      ```
-3. Double-click the `.AppImage` (or run `./HoYo-Build-Hub-1.0.0-x86_64.AppImage` in a terminal) to launch.
+3. Double-click the `.AppImage` (or run `./HoYo-Build-Hub-1.1.0-x86_64.AppImage` in a terminal) to launch.
    - If you use **AppImageLauncher**, it will automatically offer to integrate the app into your desktop application menu.
 
 **Linux Notes:**

@@ -30,14 +30,28 @@ function getBundleRoot() {
 
 async function startLocalBackend() {
   const bundleRoot = getBundleRoot();
-  // Set data directory BEFORE importing store.js / index.js so user data lives in %APPDATA%\HoYo Build Hub
+  // Set data directory & app version BEFORE importing store.js / updater.js / index.js
   process.env.HOYO_DATA_DIR = path.join(app.getPath('userData'), 'data');
   process.env.HOYO_SEED_CACHE = path.join(bundleRoot, 'seed', 'synced-characters.json');
+  process.env.HOYO_APP_VERSION = app.getVersion();
+  if (process.env.APPIMAGE) {
+    process.env.HOYO_APPIMAGE = process.env.APPIMAGE;
+  }
 
   const serverEntryUrl = pathToFileURL(path.join(bundleRoot, 'server', 'index.js')).href;
 
   const { startServer } = await import(serverEntryUrl);
-  const started = await startServer(0, '127.0.0.1');
+  const started = await startServer(0, '127.0.0.1', {
+    onRequestQuit: () => {
+      if (httpServer) {
+        try {
+          httpServer.close();
+        } catch {}
+        httpServer = null;
+      }
+      app.quit();
+    }
+  });
   httpServer = started.server;
   return started.url;
 }

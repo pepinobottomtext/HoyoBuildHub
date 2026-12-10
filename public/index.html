@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261210e" />
+  <link rel="stylesheet" href="/styles.css?v=20261210f" />
 </head>
 <body>
   <div class="app-shell">
@@ -26,6 +26,9 @@
         <button class="nav-btn" data-view="manage">Sync & Manage</button>
       </nav>
     </header>
+
+    <!-- NON-BLOCKING IN-APP UPDATE BANNER -->
+    <div id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"></div>
 
     <main class="main-content">
       <!-- VIEW 1: GAME SELECTOR HOME -->
@@ -158,6 +161,8 @@
               </label>
             </div>
             <div id="syncOutput" class="sync-output"></div>
+
+            <div class="app-update-box" id="appUpdatePanel"></div>
           </div>
 
           <div class="panel">
@@ -245,8 +250,13 @@
     </main>
   </div>
 
+  <!-- MANUAL UPDATE INSTALL CONFIRMATION DIALOG -->
+  <div id="updateConfirmModal" class="confirm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="updateConfirmTitle">
+    <div class="confirm-dialog" id="updateConfirmContent"></div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261210e"></script>
+  <script type="module" src="/app.js?v=20261210f"></script>
 </body>
 </html>

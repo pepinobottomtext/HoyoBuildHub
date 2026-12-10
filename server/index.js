@@ -13,12 +13,21 @@ import { fetchEnkaProfile } from './enka.js';
 import { syncOpenSourceCatalog } from './sync.js';
 import { captureAndOcr, ocrFromBase64 } from './ocr.js';
 import { serveCachedImage } from './img_cache.js';
+import {
+  getUpdateStatus,
+  checkForUpdates,
+  startUpdateDownload,
+  cancelUpdateDownload,
+  installDownloadedUpdate,
+  cleanupStaleUpdates
+} from './updater.js';
 import { evaluateBuild } from '../shared/scoring.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const SHARED_DIR = path.join(__dirname, '..', 'shared');
 const PORT = Number(process.env.PORT || 3456);
+let appQuitCallback = null;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -203,6 +212,28 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, result);
     }
 
+    // --- IN-APP SELF-UPDATER (GitHub Releases) ---
+    if (pathname === '/api/update/status' && req.method === 'GET') {
+      return sendJson(res, 200, await getUpdateStatus());
+    }
+
+    if (pathname === '/api/update/check' && req.method === 'POST') {
+      return sendJson(res, 200, await checkForUpdates());
+    }
+
+    if (pathname === '/api/update/download' && req.method === 'POST') {
+      return sendJson(res, 200, await startUpdateDownload());
+    }
+
+    if (pathname === '/api/update/cancel' && req.method === 'POST') {
+      return sendJson(res, 200, await cancelUpdateDownload());
+    }
+
+    if (pathname === '/api/update/install' && req.method === 'POST') {
+      const result = await installDownloadedUpdate(appQuitCallback);
+      return sendJson(res, 200, result);
+    }
+
     if (pathname === '/api/backup/export' && req.method === 'GET') {
       const userData = await readUserData();
       return sendJson(res, 200, userData);
@@ -237,7 +268,10 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-export function startServer(port = PORT, host = '127.0.0.1') {
+export function startServer(port = PORT, host = '127.0.0.1', options = {}) {
+  if (typeof options?.onRequestQuit === 'function') {
+    appQuitCallback = options.onRequestQuit;
+  }
   return new Promise((resolve, reject) => {
     const onError = (err) => reject(err);
     server.once('error', onError);
@@ -247,6 +281,9 @@ export function startServer(port = PORT, host = '127.0.0.1') {
       const actualPort = typeof addr === 'object' && addr ? addr.port : port;
       const memMB = Math.round((process.memoryUsage().rss / (1024 * 1024)) * 10) / 10;
       console.log(`HoYo Build Hub running on http://${host}:${actualPort} (RAM: ${memMB} MB)`);
+
+      // Clean up any already-applied installer/AppImage files from previous updates
+      cleanupStaleUpdates().catch(() => {});
 
       // Auto-sync silently in background if cache is missing or older than 24 hours
       readSyncedCharacters()
