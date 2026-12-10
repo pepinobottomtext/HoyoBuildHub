@@ -1235,58 +1235,84 @@ function renderModalHeader(ch) {
   const savedEval = savedBuild ? evaluateBuild(ch, savedBuild) : null;
   const rarityBadge = ch.game === 'zzz' ? (ch.rarity === 5 ? 'S-Rank' : 'A-Rank') : `${ch.rarity || 5}★`;
 
+  // Update tab counters cleanly
+  const teamsTabBtn = $('#modalTabs [data-tab="teams"]');
+  if (teamsTabBtn) {
+    const tCount = (ch.teams || []).length;
+    teamsTabBtn.innerHTML = tCount
+      ? `Recommended Teams <span class="tab-count">${tCount}</span>`
+      : 'Recommended Teams';
+  }
+  const myBuildTabBtn = $('#modalTabs [data-tab="mybuild"]');
+  if (myBuildTabBtn) {
+    myBuildTabBtn.innerHTML = savedEval
+      ? `My Build &amp; Ranking <span class="tab-rank-pill" style="color:${savedEval.rank.color};border-color:${savedEval.rank.color}55">${savedEval.rank.grade}</span>`
+      : 'My Build &amp; Ranking (B → SSS+)';
+  }
   const piecesTabBtn = $('#piecesTabBtn');
   if (piecesTabBtn) {
     const pCount = state.draftBuild?.pieces?.length || savedBuild?.pieces?.length || 0;
-    piecesTabBtn.textContent = pCount ? `${getGearTabLabel(ch.game)} (${pCount})` : getGearTabLabel(ch.game);
+    piecesTabBtn.innerHTML = pCount
+      ? `${esc(getGearTabLabel(ch.game))} <span class="tab-count">${pCount}</span>`
+      : esc(getGearTabLabel(ch.game));
   }
 
   const headerEl = $('#modalHeader');
+  headerEl.dataset.charGame = ch.game;
   headerEl.style.setProperty('--game-accent', cardInfo?.accent || gm.accent || '#6366f1');
+  headerEl.style.setProperty('--game-accent-2', cardInfo?.accentSecondary || cardInfo?.accent || '#818cf8');
   headerEl.style.setProperty('--game-glow', cardInfo?.glow || 'rgba(99, 102, 241, 0.22)');
 
   headerEl.innerHTML = `
+    ${cardInfo?.banner ? `<div class="char-hero-backdrop" style="background-image:url('${esc(cardInfo.banner)}')" aria-hidden="true"></div>` : ''}
+    <div class="char-hero-scrim" aria-hidden="true"></div>
+
     <div class="char-page-navrow">
       <div class="char-page-nav-left">
         <button type="button" class="btn btn-secondary btn-sm char-back-btn" id="closeModalBtn">
           ← ${esc(getBackButtonLabel())}
         </button>
-        <div class="char-breadcrumb">
+        <div class="char-breadcrumb" aria-label="Breadcrumb">
           <button type="button" class="crumb-link" data-go-view="home">Home</button>
-          <span class="crumb-sep">›</span>
+          <span class="crumb-sep" aria-hidden="true">›</span>
           <button type="button" class="crumb-link" data-open-game="${esc(ch.game)}">${esc(gm.name)}</button>
-          <span class="crumb-sep">›</span>
+          <span class="crumb-sep" aria-hidden="true">›</span>
           <span class="crumb-current">${esc(ch.name)}</span>
         </div>
       </div>
 
       <div class="char-page-nav-right">
         ${savedEval ? `
-          <button type="button" class="char-header-rank-btn" data-switch-char-tab="mybuild" title="Jump to My Build & Ranking" style="border-color:${savedEval.rank.color}66">
-            <span class="muted" style="font-size:0.72rem">Saved Rank</span>
-            <strong style="color:${savedEval.rank.color}">${savedEval.rank.grade}</strong>
-            <span class="muted" style="font-size:0.76rem">${savedEval.score}</span>
+          <button type="button" class="char-header-rank-btn" data-switch-char-tab="mybuild" title="Jump to My Build & Ranking" style="--rank-accent:${savedEval.rank.color}">
+            <span class="char-header-rank-lbl">Saved Rank</span>
+            <strong class="char-header-rank-grade" style="color:${savedEval.rank.color}">${savedEval.rank.grade}</strong>
+            <span class="char-header-rank-score">${savedEval.score}</span>
           </button>
-        ` : ''}
-        <button type="button" class="fav-btn char-page-fav ${isFav ? 'active' : ''}" id="modalFavBtn" data-fav="${esc(ch.id)}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}">
+        ` : `
+          <button type="button" class="btn btn-primary btn-sm" data-switch-char-tab="mybuild" title="Enter your build to get a B to SSS+ rating">
+            Rate Build →
+          </button>
+        `}
+        <button type="button" class="fav-btn char-page-fav ${isFav ? 'active' : ''}" id="modalFavBtn" data-fav="${esc(ch.id)}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${isFav ? 'true' : 'false'}">
           ${isFav ? '★' : '☆'}
         </button>
       </div>
     </div>
 
     <div class="char-page-identity">
-      ${avatarHtml(ch, 68)}
+      <div class="char-hero-portrait-frame rarity-${ch.rarity || 5}">
+        ${avatarHtml(ch, 80)}
+      </div>
       <div class="char-page-title-block">
         <div class="char-page-title-row">
           <h2 class="char-page-name">${esc(ch.name)}</h2>
           <span class="badge badge-${ch.game}">${esc(gm.name)}</span>
-          <span class="badge">${esc(rarityBadge)}</span>
+          <span class="badge badge-rarity-${ch.rarity || 5}">${esc(rarityBadge)}</span>
           <span class="badge">${esc(ch.element)}</span>
           ${ch.metaTier ? `<span class="badge badge-tier">${esc(ch.metaTier)}</span>` : ''}
         </div>
+        <div class="char-page-role-line">${esc(ch.role || 'Playable Character')}</div>
         <div class="char-page-sub muted">
-          <span>${esc(ch.role || '')}</span>
-          <span>·</span>
           <span>Source: ${esc(ch.source || 'Local Catalog')}</span>
           ${ch.guideUrl ? `<span>·</span><a href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Team Guide ↗</a>` : ''}
           <span>·</span>
@@ -2066,15 +2092,22 @@ function buildGuideTabHtml(ch) {
     `;
   }).join('');
 
-  const targetsHtml = (b.statTargets || []).map((t) => `
-    <div class="guide-item">
-      <div>
-        <strong>${esc(t.label)}</strong>
+  const targetsHtml = (b.statTargets || []).map((t) => {
+    const ratioPct = t.ideal > 0 ? Math.min(92, Math.max(15, Math.round((t.min / t.ideal) * 100))) : 75;
+    return `
+      <div class="guide-target-card" title="Recommended endgame range: ${t.min}${esc(t.unit || '')} to ${t.ideal}${esc(t.unit || '')}">
+        <div class="guide-target-top">
+          <strong>${esc(t.label)}</strong>
+          <span class="guide-target-range">${t.min}${esc(t.unit || '')} – <em>${t.ideal}${esc(t.unit || '')}</em></span>
+        </div>
+        <div class="guide-target-meter" aria-hidden="true">
+          <span class="guide-target-min-bar" style="width:${ratioPct}%"></span>
+          <span class="guide-target-ideal-zone" style="left:${ratioPct}%;width:${100 - ratioPct}%"></span>
+        </div>
         ${t.note ? `<div class="guide-item-note">${esc(t.note)}</div>` : ''}
       </div>
-      <span class="badge badge-genshin">${t.min}${esc(t.unit || '')} – ${t.ideal}${esc(t.unit || '')}</span>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   const substatsHtml = (b.substats || []).map((s, i) => {
     const isObj = typeof s === 'object' && s !== null;
@@ -2082,12 +2115,12 @@ function buildGuideTabHtml(ch) {
     const note = isObj ? s.note : '';
     const cond = isObj ? Boolean(s.conditional) : false;
     return `
-      <li class="substat-row">
+      <li class="substat-row ${i < 3 ? 'is-top-priority' : ''}">
         <div class="substat-row-top">
-          <span><span class="substat-rank">${i + 1}</span><strong>${esc(label)}</strong></span>
-          ${cond ? `<span class="cond-badge">Conditional</span>` : ''}
+          <span><span class="substat-rank ${i === 0 ? 'rank-1' : i < 3 ? 'rank-top' : ''}">${i + 1}</span><strong>${esc(label)}</strong></span>
+          ${cond ? `<span class="cond-badge">Conditional</span>` : i === 0 ? `<span class="badge badge-tier">Top Priority</span>` : ''}
         </div>
-        ${note ? `<div class="guide-item-note" style="margin-left:28px">${esc(note)}</div>` : ''}
+        ${note ? `<div class="guide-item-note" style="margin-left:30px">${esc(note)}</div>` : ''}
       </li>
     `;
   }).join('');
@@ -2098,10 +2131,10 @@ function buildGuideTabHtml(ch) {
     const note = isObj ? s.note : '';
     const approx = isObj && s.approx;
     return `
-      <li class="substat-row">
+      <li class="substat-row ${i < 2 ? 'is-top-priority' : ''}">
         <div class="substat-row-top">
           <span style="gap:8px">
-            <span class="substat-rank" style="margin-right:0">${i + 1}</span>
+            <span class="substat-rank ${i === 0 ? 'rank-1' : ''}" style="margin-right:0">${i + 1}</span>
             ${renderSkillIconHtml(ch, label)}
             <strong>${esc(label)}</strong>
           </span>
@@ -2112,6 +2145,48 @@ function buildGuideTabHtml(ch) {
     `;
   }).join('');
 
+  const bisWeapon = b.weapons?.[0]?.name || '';
+  const bisSet = b.sets?.[0]?.name || '';
+  const topSub = b.substats?.[0] ? (typeof b.substats[0] === 'object' ? b.substats[0].label : String(b.substats[0])) : '';
+  const topSkill = b.skillPriority?.[0] ? (typeof b.skillPriority[0] === 'object' ? b.skillPriority[0].label : String(b.skillPriority[0])) : '';
+
+  const quickSummaryHtml = (bisWeapon || bisSet || topSub || topSkill) ? `
+    <div class="guide-tldr-strip">
+      ${bisWeapon ? `
+        <div class="guide-tldr-cell">
+          ${renderWeaponThumbHtml(ch.game, bisWeapon, 'sm')}
+          <div class="guide-tldr-copy">
+            <span class="guide-tldr-lbl">BiS ${esc(gm.weaponLabel)}</span>
+            <strong title="${esc(bisWeapon)}">${esc(bisWeapon)}</strong>
+          </div>
+        </div>` : ''}
+      ${bisSet ? `
+        <div class="guide-tldr-cell">
+          ${renderSetThumbHtml(ch.game, bisSet, 'sm')}
+          <div class="guide-tldr-copy">
+            <span class="guide-tldr-lbl">Best Set</span>
+            <strong title="${esc(bisSet)}">${esc(bisSet)}</strong>
+          </div>
+        </div>` : ''}
+      ${topSub ? `
+        <div class="guide-tldr-cell">
+          <span class="guide-tldr-glyph">✦</span>
+          <div class="guide-tldr-copy">
+            <span class="guide-tldr-lbl">Key Substat</span>
+            <strong title="${esc(topSub)}">${esc(topSub)}</strong>
+          </div>
+        </div>` : ''}
+      ${topSkill ? `
+        <div class="guide-tldr-cell">
+          ${renderSkillIconHtml(ch, topSkill)}
+          <div class="guide-tldr-copy">
+            <span class="guide-tldr-lbl">Max First</span>
+            <strong title="${esc(topSkill)}">${esc(topSkill)}</strong>
+          </div>
+        </div>` : ''}
+    </div>
+  ` : '';
+
   const showFavCallout =
     ch.game === 'genshin' &&
     b.hasFavoniusHint &&
@@ -2119,6 +2194,7 @@ function buildGuideTabHtml(ch) {
 
   return `
     ${renderRoleSwitcherHtml(ch)}
+    ${quickSummaryHtml}
     ${overviewHtml}
     <div class="guide-grid">
       <div class="guide-box">
