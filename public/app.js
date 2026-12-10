@@ -1936,15 +1936,39 @@ function buildPiecesTabHtml(ch) {
     `;
   }).join('');
 
+  // Group equipped pieces by set name to display active 2pc/4pc set bonuses cleanly
+  const setCountsMap = new Map();
+  for (const p of pieces) {
+    const sn = String(p.setName || '').trim();
+    if (!sn) continue;
+    setCountsMap.set(sn, (setCountsMap.get(sn) || 0) + 1);
+  }
+  const activeSetsHtml = [...setCountsMap.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([setName, count]) => {
+      const bonusTag = count >= 4 ? '4pc Active' : count >= 2 ? '2pc Active' : `${count}pc`;
+      const isBonus = count >= 2;
+      return `
+        <div class="active-set-row">
+          <div class="active-set-lead">
+            ${renderSetThumbHtml(ch.game, setName, 'sm')}
+            <strong>${esc(setName)}</strong>
+          </div>
+          <span class="badge ${isBonus ? 'badge-curated' : ''}">${bonusTag} (${count})</span>
+        </div>
+      `;
+    })
+    .join('');
+
   return `
     ${renderRoleSwitcherHtml(ch)}
 
     <div class="pieces-toolbar">
-      <div class="muted" style="font-size:0.8rem;margin:0">
-        Inspect substat roll distribution, piece-by-piece grades, and priority upgrade slots.
+      <div class="muted" style="font-size:0.82rem;margin:0">
+        Inspect substat roll distribution, active set bonuses, piece-by-piece grades, and priority upgrade slots.
       </div>
       <button type="button" class="btn btn-secondary btn-sm" id="editPiecesBtn">
-        Edit ${esc(gearWord)} & Rolls
+        Edit ${esc(gearWord)} &amp; Rolls
       </button>
     </div>
 
@@ -1954,17 +1978,26 @@ function buildPiecesTabHtml(ch) {
       <div class="dist-panel">
         <h3>
           <span>Substat Roll Distribution</span>
-          <span class="muted" style="font-size:0.74rem;font-weight:500;margin:0">${summary.totalRolls} total rolls across ${summary.pieceCount} pieces</span>
+          <span class="muted" style="font-size:0.75rem;font-weight:500;margin:0">${summary.totalRolls} total rolls across ${summary.pieceCount} pieces</span>
         </h3>
         <div class="dist-list">${distRowsHtml}</div>
       </div>
 
-      <div class="dist-panel">
-        <h3><span>Where to Improve First</span></h3>
-        ${upgradeListHtml}
-        <p class="muted" style="font-size:0.75rem;margin:12px 0 0">
-          Rolls are classified strictly using <strong>${esc(ch.name)}</strong>'s active guide role (${esc(ch.activeBuildMeta?.roleName || ch.role || 'Standard')}). Switch roles above to compare roll efficiency for alternate builds.
-        </p>
+      <div class="dist-side-col">
+        ${activeSetsHtml ? `
+          <div class="dist-panel">
+            <h3><span>Equipped Set Breakdown</span></h3>
+            <div class="active-sets-list">${activeSetsHtml}</div>
+          </div>
+        ` : ''}
+
+        <div class="dist-panel">
+          <h3><span>Where to Improve First</span></h3>
+          ${upgradeListHtml}
+          <p class="muted" style="font-size:0.76rem;margin:12px 0 0">
+            Rolls are classified using <strong>${esc(ch.name)}</strong>'s active guide role (${esc(ch.activeBuildMeta?.roleName || ch.role || 'Standard')}). Switch roles above to compare roll efficiency for alternate builds.
+          </p>
+        </div>
       </div>
     </div>
 
@@ -2596,7 +2629,7 @@ function buildTeamsTabHtml(ch) {
             : null;
 
           const topContent = `
-            ${renderMiniCharAvatarHtml(slot.linked, displayName, 44)}
+            ${renderMiniCharAvatarHtml(slot.linked, displayName, 48)}
             <div class="team-slot-info">
               <div class="team-slot-name-row">
                 <span class="team-slot-name" title="${esc(displayName)}">${esc(displayName)}</span>
@@ -3001,7 +3034,7 @@ function buildEvaluatorTabHtml(ch) {
         <div class="eval-card">
           <div class="eval-card-head">
             <span class="eval-sec-title"><span class="eval-sec-dot dot-green"></span>Key Scored Stats</span>
-            <span class="muted" style="font-size:0.72rem">Directly affects live B → SSS+ rank</span>
+            <span class="muted" style="font-size:0.74rem">Directly affects Target Stats score (max 35 pts)</span>
           </div>
           ${scoredFields.length
             ? `<div class="stat-cards-grid ${scoredFields.length === 2 ? 'cols-2' : 'cols-3'}">${scoredHtml}</div>`
@@ -3731,7 +3764,10 @@ function updateLiveEvaluation(ch) {
           <div class="pillar-card">
             <div class="pillar-head">
               <span class="pillar-name">${esc(p.label)}</span>
-              <strong class="pillar-score">${p.score}<span class="muted">/${p.max}</span></strong>
+              <span class="pillar-nums">
+                <strong class="pillar-score">${p.score}<span class="muted">/${p.max}</span></strong>
+                <span class="pillar-pct">${pct}%</span>
+              </span>
             </div>
             <div class="bar-track pillar-track"><div class="bar-fill ${stClass}" style="width:${pct}%"></div></div>
             <div class="pillar-detail" title="${esc(p.detail)}">${esc(p.detail)}</div>
