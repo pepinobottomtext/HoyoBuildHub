@@ -6,11 +6,18 @@
 
   /* Core Dark Surfaces (refined desktop elevation layers) */
   --bg: #0b0e14;
+  --bg-deep: #070a10;
   --bg-elev: #111622;
   --bg-card: #151b29;
   --bg-card-hover: #1a2233;
   --bg-soft: #1f283c;
   --bg-inset: rgba(8, 11, 18, 0.72);
+  --surface-subtle: rgba(255, 255, 255, 0.03);
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --surface-pill: rgba(255, 255, 255, 0.06);
+  --surface-overlay: rgba(2, 6, 23, 0.72);
+  --white: #ffffff;
+  --ink-dark: #071018;
 
   /* Borders & Subtle Elevation */
   --border: rgba(148, 163, 184, 0.14);
@@ -20,37 +27,80 @@
   --shadow: 0 10px 28px rgba(2, 6, 23, 0.36);
   --shadow-lg: 0 18px 44px rgba(2, 6, 23, 0.5);
 
-  /* Typography & Text Hierarchy */
-  --font-sans: Inter, Geist, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Typography Families, Scale & Text Hierarchy */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --fs-2xs: 0.6875rem;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-base: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.75rem;
+  --fs-2xl: 2.25rem;
   --text: #f1f5f9;
   --text-secondary: #cbd5e1;
   --muted: #90a0b7;
+  --muted-soft: #64748b;
 
-  /* Primary & Semantic Palette */
+  /* Theme Accent (active nav, primary buttons, focus only) */
   --primary: #6366f1;
   --primary-hover: #818cf8;
   --theme-accent: #818cf8;
   --theme-accent-2: #60a5fa;
   --theme-glow: rgba(99, 102, 241, 0.24);
-  --theme-accent-soft: rgba(99, 102, 241, 0.15);
-  --theme-accent-border: rgba(129, 140, 248, 0.42);
+  --theme-accent-soft: color-mix(in srgb, var(--theme-accent) 14%, transparent);
+  --theme-accent-border: color-mix(in srgb, var(--theme-accent) 42%, transparent);
   --theme-on-primary: #ffffff;
-  --danger: #f43f5e;
-  --warning: #f59e0b;
+
+  /* Semantic Status Palette (feedback only: one meaning = one color) */
   --success: #22c55e;
+  --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 38%, transparent);
+  --warning: #f59e0b;
+  --warning-soft: color-mix(in srgb, var(--warning) 14%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 38%, transparent);
+  --danger: #f43f5e;
+  --danger-soft: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 38%, transparent);
   --info: #38bdf8;
+  --info-soft: color-mix(in srgb, var(--info) 14%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 38%, transparent);
+  --star: #facc15;
+  --star-soft: color-mix(in srgb, var(--star) 14%, transparent);
+  --star-border: color-mix(in srgb, var(--star) 38%, transparent);
+
+  /* Grade Progression Scale (B -> SSS+: cold/neutral -> warm/brilliant) */
+  --grade-b: #94a3b8;
+  --grade-bplus: #7b9cc6;
+  --grade-a: #60a5fa;
+  --grade-aplus: #2dd4bf;
+  --grade-s: #22c55e;
+  --grade-splus: #84cc16;
+  --grade-ss: #facc15;
+  --grade-ssplus: #f59e0b;
+  --grade-sss: #ff6b2b;
+  --grade-sssplus: #ff5cc8;
 
   /* Canonical HoYoverse Title Accents */
   /* HSR: Violet & Blue | ZZZ: Orange & Amber | Genshin: Cyan & Teal */
   --hsr: #8b5cf6;
   --hsr-2: #60a5fa;
+  --hsr-soft: color-mix(in srgb, var(--hsr) 14%, transparent);
+  --hsr-border: color-mix(in srgb, var(--hsr) 42%, transparent);
   --zzz: #ff6b1a;
   --zzz-2: #f59e0b;
+  --zzz-soft: color-mix(in srgb, var(--zzz) 14%, transparent);
+  --zzz-border: color-mix(in srgb, var(--zzz) 44%, transparent);
   --genshin: #22d3ee;
   --genshin-2: #2dd4bf;
+  --genshin-soft: color-mix(in srgb, var(--genshin) 14%, transparent);
+  --genshin-border: color-mix(in srgb, var(--genshin) 42%, transparent);
 
-  /* Spacing Scale (4px / 8px rhythm) */
+  /* Layout & Spacing Scale (4px / 8px rhythm) */
+  --sidebar-w: 244px;
+  --content-max: 1600px;
+  --content-pad: 32px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -65,6 +115,7 @@
   --radius: 10px;
   --radius-lg: 12px;
   --radius-xl: 14px;
+  --radius-pill: 999px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -74,6 +125,7 @@
    ============================================================================ */
 :root[data-game-theme="genshin"] {
   --bg: #081116;
+  --bg-deep: #050b0f;
   --bg-elev: #0e1921;
   --bg-card: #12202a;
   --bg-card-hover: #172834;
@@ -82,6 +134,7 @@
   --text: #eef8fa;
   --text-secondary: #c5dde2;
   --muted: #86a6b0;
+  --muted-soft: #5f7f89;
   --border: rgba(45, 212, 191, 0.14);
   --border-strong: rgba(34, 211, 238, 0.34);
   --primary: #0ea5b7;
@@ -89,13 +142,14 @@
   --theme-accent: #22d3ee;
   --theme-accent-2: #2dd4bf;
   --theme-glow: rgba(34, 211, 238, 0.24);
-  --theme-accent-soft: rgba(34, 211, 238, 0.14);
-  --theme-accent-border: rgba(34, 211, 238, 0.44);
+  --theme-accent-soft: color-mix(in srgb, var(--theme-accent) 14%, transparent);
+  --theme-accent-border: color-mix(in srgb, var(--theme-accent) 44%, transparent);
   --theme-on-primary: #051317;
 }
 
 :root[data-game-theme="hsr"] {
   --bg: #090b16;
+  --bg-deep: #060710;
   --bg-elev: #101426;
   --bg-card: #141930;
   --bg-card-hover: #1a213d;
@@ -104,6 +158,7 @@
   --text: #f1f4ff;
   --text-secondary: #cbd3f0;
   --muted: #8f9bc2;
+  --muted-soft: #667299;
   --border: rgba(139, 92, 246, 0.16);
   --border-strong: rgba(139, 92, 246, 0.36);
   --primary: #7c5dfa;
@@ -111,13 +166,14 @@
   --theme-accent: #a78bfa;
   --theme-accent-2: #60a5fa;
   --theme-glow: rgba(139, 92, 246, 0.26);
-  --theme-accent-soft: rgba(139, 92, 246, 0.17);
-  --theme-accent-border: rgba(167, 139, 250, 0.48);
+  --theme-accent-soft: color-mix(in srgb, var(--hsr) 16%, transparent);
+  --theme-accent-border: color-mix(in srgb, var(--theme-accent) 46%, transparent);
   --theme-on-primary: #ffffff;
 }
 
 :root[data-game-theme="zzz"] {
   --bg: #0c0d10;
+  --bg-deep: #08090c;
   --bg-elev: #13151a;
   --bg-card: #181b21;
   --bg-card-hover: #1f232b;
@@ -126,6 +182,7 @@
   --text: #f8fafc;
   --text-secondary: #d4d8e0;
   --muted: #979eaa;
+  --muted-soft: #6c7380;
   --border: rgba(255, 255, 255, 0.11);
   --border-strong: rgba(255, 107, 26, 0.38);
   --primary: #ff6b1a;
@@ -133,8 +190,8 @@
   --theme-accent: #ff6b1a;
   --theme-accent-2: #f59e0b;
   --theme-glow: rgba(255, 107, 26, 0.26);
-  --theme-accent-soft: rgba(255, 107, 26, 0.16);
-  --theme-accent-border: rgba(255, 107, 26, 0.5);
+  --theme-accent-soft: color-mix(in srgb, var(--theme-accent) 15%, transparent);
+  --theme-accent-border: color-mix(in srgb, var(--theme-accent) 48%, transparent);
   --theme-on-primary: #0c0d10;
 }
 
