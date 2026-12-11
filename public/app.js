@@ -8,9 +8,9 @@ const GAME_CARDS_INFO = [
     desc: 'Light Cones, Cavern Relics, Planar Ornaments, SPD breakpoints, and endgame teams.',
     banner: '/banners/hsr.webp',
     featuredIds: ['hsr-acheron', 'hsr-castorice', 'hsr-the-herta', 'hsr-feixiao', 'hsr-sunday'],
-    accent: '#a78bfa',
-    accentSecondary: '#f0c44d',
-    glow: 'rgba(139, 92, 246, 0.34)'
+    accent: '#8b5cf6',
+    accentSecondary: '#60a5fa',
+    glow: 'rgba(139, 92, 246, 0.28)'
   },
   {
     id: 'zzz',
@@ -20,8 +20,8 @@ const GAME_CARDS_INFO = [
     banner: '/banners/zzz.webp',
     featuredIds: ['zzz-miyabi', 'zzz-sunbringer', 'zzz-astra-yao', 'zzz-jane-doe', 'zzz-yixuan'],
     accent: '#ff6b1a',
-    accentSecondary: '#f8fafc',
-    glow: 'rgba(255, 107, 26, 0.34)'
+    accentSecondary: '#f59e0b',
+    glow: 'rgba(255, 107, 26, 0.28)'
   },
   {
     id: 'genshin',
@@ -30,9 +30,9 @@ const GAME_CARDS_INFO = [
     desc: '5★ & 4★ Weapons, Artifact Sets, multi-role builds, ER/EM thresholds, and Abyss teams.',
     banner: '/banners/genshin.webp',
     featuredIds: ['gi-arlecchino', 'gi-furina', 'gi-mavuika', 'gi-neuvillette', 'gi-citlali'],
-    accent: '#58b4e8',
-    accentSecondary: '#d8b268',
-    glow: 'rgba(216, 178, 104, 0.3)'
+    accent: '#22d3ee',
+    accentSecondary: '#2dd4bf',
+    glow: 'rgba(34, 211, 238, 0.28)'
   }
 ];
 
@@ -60,6 +60,9 @@ function applyActiveGameTheme(gameId) {
       chip.className = 'active-game-chip hidden';
     }
   }
+  $$('[data-sidebar-game]').forEach((btn) => {
+    btn.classList.toggle('active', Boolean(gameId && btn.dataset.sidebarGame === gameId));
+  });
 }
 
 const state = {
@@ -90,7 +93,7 @@ const state = {
   _homeDirty: true,
   update: {
     state: 'idle',
-    currentVersion: '1.0.0',
+    currentVersion: '1.3.0',
     latestVersion: null,
     assetSize: 0,
     downloadedBytes: 0,
@@ -116,6 +119,57 @@ function esc(str) {
     .replaceAll('"', '&quot;');
 }
 
+function parseDecimalInput(raw) {
+  const s = String(raw ?? '').trim().replace(/,/g, '.');
+  if (s === '') return '';
+  const n = Number(s);
+  return Number.isFinite(n) ? n : '';
+}
+
+function formatDecimalValue(val) {
+  if (val === '' || val === null || val === undefined) return '';
+  return String(val).replace(/,/g, '.');
+}
+
+const GRADE_VAR_MAP = {
+  'SSS+': '--grade-sssplus',
+  'SSS': '--grade-sss',
+  'SS+': '--grade-ssplus',
+  'SS': '--grade-ss',
+  'S+': '--grade-splus',
+  'S': '--grade-s',
+  'A+': '--grade-aplus',
+  'A': '--grade-a',
+  'B+': '--grade-bplus',
+  'B': '--grade-b'
+};
+
+function gradeColor(grade) {
+  const token = GRADE_VAR_MAP[String(grade || 'B').toUpperCase()] || '--grade-b';
+  return `var(${token})`;
+}
+
+function resolveGradeColor(grade) {
+  const token = GRADE_VAR_MAP[String(grade || 'B').toUpperCase()] || '--grade-b';
+  const val = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  return val || '#94a3b8';
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  if (n < 1024) return `${Math.round(n)} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function formatAppVersion(ver) {
+  const v = String(ver || '').trim().replace(/^v/i, '');
+  if (!v || /^0+(\.0+)*$/.test(v)) return 'dev build';
+  return `v${v}`;
+}
+
 function initials(name) {
   return String(name || '?')
     .split(/\s+/)
@@ -136,16 +190,17 @@ function proxyImgUrl(url) {
 
 function avatarHtml(ch, size = 48) {
   const mono = esc(initials(ch.name));
-  const style = size !== 48 ? `style="width:${size}px;height:${size}px"` : '';
+  const szCls = size !== 48 ? ' avatar-sized' : '';
+  const style = size !== 48 ? `style="--sz:${size}px"` : '';
   if (ch.icon) {
     return `
-      <div class="char-avatar rarity-${ch.rarity || 5}" ${style}>
+      <div class="char-avatar rarity-${ch.rarity || 5}${szCls}" ${style}>
         <span class="char-avatar-fb">${mono}</span>
         <img src="${esc(proxyImgUrl(ch.icon))}" alt="${esc(ch.name)}" width="${size}" height="${size}" decoding="async" onload="this.previousElementSibling?.remove()" onerror="this.remove()" />
       </div>
     `;
   }
-  return `<div class="char-avatar rarity-${ch.rarity || 5}" ${style}><span class="char-avatar-fb">${mono}</span></div>`;
+  return `<div class="char-avatar rarity-${ch.rarity || 5}${szCls}" ${style}><span class="char-avatar-fb">${mono}</span></div>`;
 }
 
 function showToast(msg) {
@@ -181,6 +236,14 @@ function getCachedEval(ch, build) {
   return res;
 }
 
+function syncWorkspaceLayoutMode() {
+  const isChar = state.activeView === 'character';
+  const isDense = isChar && (state.modalTab === 'mybuild' || state.modalTab === 'pieces');
+  $('.main-content')?.classList.toggle('is-wide-view', isDense);
+  $('#updateBanner')?.classList.toggle('is-wide-view', isDense);
+  $('#view-character')?.classList.toggle('is-mybuild-tab', isChar && state.modalTab === 'mybuild');
+}
+
 function switchView(viewName) {
   if (viewName !== 'character' && state.activeView === 'character') {
     state.modalCharId = null;
@@ -202,12 +265,10 @@ function switchView(viewName) {
   }
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
   $$('#mainNav .nav-btn').forEach((b) => {
-    const effective = viewName === 'character' ? state.charReturnView : viewName;
-    const isMatch =
-      b.dataset.view === effective ||
-      (effective === 'catalog' && b.dataset.view === 'home');
+    const isMatch = viewName !== 'character' && viewName !== 'catalog' && b.dataset.view === viewName;
     b.classList.toggle('active', isMatch);
   });
+  syncWorkspaceLayoutMode();
 }
 
 function openGameCatalog(gameId) {
@@ -375,7 +436,7 @@ function renderPieceSlotThumbHtml(game, setName, slotKey, size = 'lg') {
 
 function getFallbackSkillSvg(label, game) {
   const s = String(label || '').toLowerCase();
-  const color = game === 'zzz' ? '#ff853d' : game === 'hsr' ? '#c4b5fd' : '#e6ca86';
+  const color = game === 'zzz' ? '#ff853d' : game === 'hsr' ? '#a78bfa' : '#22d3ee';
   if (s.includes('core')) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 12 12 22 5 12 12 2"/><circle cx="12" cy="12" r="2.5" fill="${color}"/></svg>`;
   }
@@ -453,8 +514,106 @@ function renderAll() {
     renderCatalog();
   }
   renderFavorites();
+  renderEnkaRecentImports();
   renderSystemStats();
   if (state.modalCharId) renderModalBody();
+}
+
+function renderEnkaRecentImports() {
+  const host = $('#enkaRecentPanel');
+  if (!host) return;
+  const lastUid = state.userData.lastUid || {};
+  const builds = state.userData.builds || {};
+  const charById = new Map(state.characters.map((c) => [c.id, c]));
+
+  const entries = ['genshin', 'hsr', 'zzz']
+    .filter((gameId) => Boolean(lastUid[gameId]))
+    .map((gameId) => {
+      let totalBuilds = 0;
+      let withPieces = 0;
+      let latestMs = 0;
+      for (const [charId, build] of Object.entries(builds)) {
+        const ch = charById.get(charId);
+        if (!ch || ch.game !== gameId) continue;
+        totalBuilds += 1;
+        if (Array.isArray(build?.pieces) && build.pieces.length > 0) withPieces += 1;
+        if (build?.updatedAt) {
+          const ms = Date.parse(build.updatedAt);
+          if (Number.isFinite(ms) && ms > latestMs) latestMs = ms;
+        }
+      }
+      return {
+        gameId,
+        uid: String(lastUid[gameId]),
+        totalBuilds,
+        withPieces,
+        latestDate: latestMs ? new Date(latestMs).toLocaleDateString() : 'Saved UID'
+      };
+    });
+
+  if (!entries.length) {
+    host.innerHTML = `
+      <div class="enka-empty-state">
+        <div class="enka-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </div>
+        <h3>No Recent Imports Yet</h3>
+        <p class="muted">
+          Enter your UID above to import characters, weapons, sets, and piece substats directly from Enka.Network.
+        </p>
+        <div class="enka-empty-tip">
+          <strong>Showcase tip:</strong> Open your in-game profile settings and enable <em>Show Character Details</em> (Public Showcase) before fetching.
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const cardsHtml = entries.map((item) => {
+    const gm = GAME_META[item.gameId];
+    const countText = item.totalBuilds
+      ? `${item.totalBuilds} saved ${item.totalBuilds === 1 ? 'character' : 'characters'}${item.withPieces ? ` · ${item.withPieces} with gear` : ''}`
+      : 'Ready to fetch Showcase';
+    return `
+      <div class="enka-recent-card enka-recent-${esc(item.gameId)}">
+        <div class="enka-recent-head">
+          <span class="enka-recent-game">
+            <span class="enka-recent-dot" aria-hidden="true"></span>
+            <strong>${esc(gm.name)}</strong>
+          </span>
+          <span class="enka-recent-date">${esc(item.latestDate)}</span>
+        </div>
+        <div class="enka-recent-uid">UID ${esc(item.uid)}</div>
+        <div class="enka-recent-meta">${esc(countText)}</div>
+        <div class="enka-recent-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-load-recent-game="${esc(item.gameId)}" data-load-recent-uid="${esc(item.uid)}">Load Showcase</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  host.innerHTML = `
+    <div class="enka-recent-header">
+      <div>
+        <h3>Recent Imports</h3>
+        <p class="muted">Saved UIDs linked to your local builds. Click any card to refresh its Showcase.</p>
+      </div>
+      <span class="enka-recent-count">${entries.length} ${entries.length === 1 ? 'account' : 'accounts'}</span>
+    </div>
+    <div class="enka-recent-grid">${cardsHtml}</div>
+  `;
+
+  $$('[data-load-recent-uid]', host).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const g = btn.dataset.loadRecentGame;
+      const u = btn.dataset.loadRecentUid;
+      if (!g || !u) return;
+      state.enkaGame = g;
+      $$('#enkaGamePicker .game-pill').forEach((p) => p.classList.toggle('active', p.dataset.enkaGame === g));
+      $('#enkaUid').value = u;
+      $('#enkaForm')?.requestSubmit();
+    });
+  });
 }
 
 const RECENT_CHARS_STORAGE_KEY = 'hoyo_build_hub_recent_v1';
@@ -514,7 +673,7 @@ function renderHome() {
       <span class="hero-metric-pill"><strong>${totalChars}</strong> Roster Units</span>
       <span class="hero-metric-pill"><strong>${totalFavs}</strong> Favorites</span>
       <span class="hero-metric-pill"><strong>${totalBuilt}</strong> Rated Builds</span>
-      ${avgRank ? `<span class="hero-metric-pill hero-metric-rank" style="--metric-color:${avgRank.color}">Avg <strong style="color:${avgRank.color}">${avgRank.grade}</strong> · ${avgScore}</span>` : ''}
+      ${avgRank ? `<span class="hero-metric-pill hero-metric-rank" style="--metric-color:${gradeColor(avgRank.grade)}">Avg <strong class="grade-color" style="--grade-c:${gradeColor(avgRank.grade)}">${avgRank.grade}</strong> · ${avgScore}</span>` : ''}
     `;
   }
 
@@ -560,7 +719,7 @@ function renderHome() {
           <img class="hub-banner-img" src="${esc(info.banner)}" alt="${esc(gm.name)}" decoding="async" />
           <div class="hub-banner-overlay"></div>
           <span class="hub-badge">✦ ${esc(info.tag)}</span>
-          ${gameAvgRank ? `<span class="hub-avg-pill" title="Average rating across ${gameRated.length} built ${esc(gm.shortName)} units">Avg <strong style="color:${gameAvgRank.color}">${gameAvgRank.grade}</strong></span>` : ''}
+          ${gameAvgRank ? `<span class="hub-avg-pill" title="Average rating across ${gameRated.length} built ${esc(gm.shortName)} units">Avg <strong class="grade-color" style="--grade-c:${gradeColor(gameAvgRank.grade)}">${gameAvgRank.grade}</strong></span>` : ''}
           <div class="hub-roster-strip">${avatarStripHtml}</div>
         </div>
 
@@ -653,7 +812,7 @@ function renderHomeLower(precomputedRated = null) {
           <div class="home-panel-title">
             <span class="eval-sec-dot dot-accent"></span>
             <strong>Recently Viewed</strong>
-            <span class="muted" style="font-size:0.77rem">${recentGame === 'all' ? 'Jump right back where you left off' : `${filteredRecent.length} in ${GAME_META[recentGame]?.name || recentGame}`}</span>
+            <span class="muted u-text-xs">${recentGame === 'all' ? 'Jump right back where you left off' : `${filteredRecent.length} in ${GAME_META[recentGame]?.name || recentGame}`}</span>
           </div>
           <div class="home-panel-head-right">
             ${renderHomeGamePillsHtml('data-home-recent-game', recentGame, recentCounts)}
@@ -673,7 +832,7 @@ function renderHomeLower(precomputedRated = null) {
                     <strong>${esc(ch.name)}</strong>
                     <span>${esc(gm.shortName)} · ${esc(ch.element)}</span>
                   </span>
-                  ${ev ? `<span class="home-recent-grade" style="color:${ev.rank.color}">${ev.rank.grade}</span>` : ''}
+                  ${ev ? `<span class="home-recent-grade grade-color" style="--grade-c:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : ''}
                 </button>
               `;
             }).join('')}
@@ -719,10 +878,10 @@ function renderHomeLower(precomputedRated = null) {
   const tierPillsHtml = hasVisibleRated
     ? `
       <div class="home-tier-summary">
-        ${tierCounts.sss ? `<span class="tier-mini-pill" style="--tier-c:#f472b6"><strong>${tierCounts.sss}</strong> SSS / SSS+</span>` : ''}
-        ${tierCounts.ss ? `<span class="tier-mini-pill" style="--tier-c:#fbbf24"><strong>${tierCounts.ss}</strong> SS / SS+</span>` : ''}
-        ${tierCounts.s ? `<span class="tier-mini-pill" style="--tier-c:#4ade80"><strong>${tierCounts.s}</strong> S / S+</span>` : ''}
-        ${tierCounts.other ? `<span class="tier-mini-pill" style="--tier-c:#94a3b8"><strong>${tierCounts.other}</strong> ≤ A+</span>` : ''}
+        ${tierCounts.sss ? `<span class="tier-mini-pill tier-sss"><strong>${tierCounts.sss}</strong> SSS / SSS+</span>` : ''}
+        ${tierCounts.ss ? `<span class="tier-mini-pill tier-ss"><strong>${tierCounts.ss}</strong> SS / SS+</span>` : ''}
+        ${tierCounts.s ? `<span class="tier-mini-pill tier-s"><strong>${tierCounts.s}</strong> S / S+</span>` : ''}
+        ${tierCounts.other ? `<span class="tier-mini-pill tier-other"><strong>${tierCounts.other}</strong> ≤ A+</span>` : ''}
       </div>
     `
     : '';
@@ -738,11 +897,12 @@ function renderHomeLower(precomputedRated = null) {
 
   let spotlightBodyHtml = '';
   if (hasVisibleRated) {
-    const cards = visibleRated.slice(0, 4).map(({ ch, build, evalRes }) => {
+    const cards = visibleRated.slice(0, 6).map(({ ch, build, evalRes }) => {
       const gm = GAME_META[ch.game];
+      const barPct = Math.min(100, Math.max(8, Math.round(evalRes.score)));
       return `
         <button type="button" class="home-spot-card" data-open-build="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
-          ${avatarHtml(ch, 44)}
+          ${avatarHtml(ch, 46)}
           <div class="home-spot-info">
             <div class="home-spot-top">
               <strong class="home-spot-name">${esc(ch.name)}</strong>
@@ -754,8 +914,9 @@ function renderHomeLower(precomputedRated = null) {
             </div>
           </div>
           <div class="home-spot-rank">
-            <span class="home-spot-grade" style="color:${evalRes.rank.color}">${evalRes.rank.grade}</span>
+            <span class="home-spot-grade grade-color" style="--grade-c:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade}</span>
             <span class="home-spot-score">${evalRes.score}</span>
+            <span class="home-spot-minibar" aria-hidden="true"><span class="dyn-w grade-bg" style="--pct:${barPct}%;--grade-c:${gradeColor(evalRes.rank.grade)}"></span></span>
           </div>
         </button>
       `;
@@ -819,7 +980,7 @@ function renderHomeLower(precomputedRated = null) {
         <div class="home-panel-title">
           <span class="eval-sec-dot dot-gold"></span>
           <strong>${hasAnyRated ? 'Saved Builds Summary & Top Rated' : 'Featured Meta Characters'}</strong>
-          <span class="muted" style="font-size:0.78rem">${esc(ratedSubtitle)}</span>
+          <span class="muted u-text-xs">${esc(ratedSubtitle)}</span>
         </div>
         ${hasAnyRated ? `<button type="button" class="home-link-btn" id="homeOpenFavFilteredBtn">${esc(favBtnLabel)}</button>` : ''}
       </div>
@@ -938,7 +1099,7 @@ function renderHomeSearchResults(query) {
           <strong>${esc(ch.name)}</strong>
           <span class="muted">${esc(gm.shortName)} · ${esc(ch.element)}${ch.role ? ` · ${esc(ch.role)}` : ''}</span>
         </div>
-        ${ev ? `<span class="rank-pill" style="color:${ev.rank.color};border-color:${ev.rank.color}55;font-size:0.74rem;padding:2px 8px">${ev.rank.grade}</span>` : `<span class="muted" style="font-size:0.75rem">Guide ↗</span>`}
+        ${ev ? `<span class="rank-pill grade-color" style="--grade-c:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : `<span class="muted">Guide ↗</span>`}
       </button>
     `;
   }).join('');
@@ -986,12 +1147,12 @@ function renderCatalog() {
   const headerEl = $('#catalogHeader');
   headerEl.style.setProperty('--game-accent', getGameAccent(gameId));
   headerEl.innerHTML = `
-    ${themeInfo?.banner ? `<div class="catalog-header-bg" style="background-image:url('${esc(themeInfo.banner)}')" aria-hidden="true"></div>` : ''}
+    ${themeInfo?.banner ? `<div class="catalog-header-bg banner-bg" style="--banner-url:url('${esc(themeInfo.banner)}')" aria-hidden="true"></div>` : ''}
     <div class="catalog-header-left">
       <button type="button" class="btn btn-secondary btn-sm" id="backToGamesBtn">← Switch Game</button>
       <div>
         <h2>${esc(gm.name)}</h2>
-        <div class="muted" style="margin:0;font-size:0.82rem">${gameChars.length} characters · ${ratedInGame} rated builds</div>
+        <div class="muted u-m0 u-text-sm">${gameChars.length} characters · ${ratedInGame} rated builds</div>
       </div>
     </div>
     <div class="game-filters" id="quickGameSwitch">
@@ -1044,9 +1205,9 @@ function renderCatalog() {
   const grid = $('#catalogGrid');
   if (!filtered.length) {
     grid.innerHTML = `
-      <div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-state u-span-all">
         No characters match the current filters.<br/>
-        <button type="button" class="btn btn-secondary btn-sm" id="resetCatalogFiltersBtn" style="margin-top:10px">Reset Filters</button>
+        <button type="button" class="btn btn-secondary btn-sm u-mt-3" id="resetCatalogFiltersBtn">Reset Filters</button>
       </div>`;
     $('#resetCatalogFiltersBtn')?.addEventListener('click', () => openGameCatalog(gameId));
     return;
@@ -1064,7 +1225,7 @@ function renderCatalog() {
         <div class="card-top">
           <div class="char-identity">
             ${avatarHtml(ch, 48)}
-            <div style="min-width:0">
+            <div class="u-minw0">
               <h3 class="char-title">${esc(ch.name)}</h3>
               <p class="char-role">${esc(ch.role || '')}</p>
             </div>
@@ -1091,14 +1252,14 @@ function renderCatalog() {
                  ${bisSet ? renderSetThumbHtml(ch.game, bisSet, 'xs') : ''}
                  <span><strong>Set:</strong> ${esc(bisSet || 'See guide')}</span>
                </div>`
-            : `<div class="muted" style="margin:0">No verified build synced yet · Open Prydwen.gg or add custom guide</div>`
+            : `<div class="muted u-m0">No verified build synced yet · Open Prydwen.gg or add custom guide</div>`
           }
         </div>
 
         <div class="card-footer">
           ${evalRes
-            ? `<span class="rank-chip" style="color:${evalRes.rank.color}">${evalRes.rank.grade} · ${evalRes.score}</span>`
-            : `<span class="muted" style="font-size:0.78rem;margin:0">No saved build</span>`
+            ? `<span class="rank-chip grade-color" style="--grade-c:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</span>`
+            : `<span class="muted u-text-xs u-m0">No saved build</span>`
           }
           <button class="btn btn-secondary btn-sm" data-open-build="${esc(ch.id)}">
             ${evalRes ? 'Rate / Edit' : 'Add Build'}
@@ -1140,14 +1301,14 @@ function renderFavorites() {
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Account Average</div>
-      <div class="kpi-value" style="color:${avgRank ? avgRank.color : 'var(--muted)'}">
+      <div class="kpi-value grade-color" style="--grade-c:${avgRank ? gradeColor(avgRank.grade) : 'var(--muted)'}">
         ${avgRank ? `${avgRank.grade} (${avgScore})` : '—'}
       </div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Highest Ranked</div>
-      <div class="kpi-value" style="font-size:1.15rem">
-        ${topBuilt ? `${esc(topBuilt.ch.name)} <span style="color:${topBuilt.evalRes.rank.color}">(${topBuilt.evalRes.rank.grade})</span>` : '—'}
+      <div class="kpi-value kpi-value-sm">
+        ${topBuilt ? `${esc(topBuilt.ch.name)} <span class="grade-color" style="--grade-c:${gradeColor(topBuilt.evalRes.rank.grade)}">(${topBuilt.evalRes.rank.grade})</span>` : '—'}
       </div>
     </div>
   `;
@@ -1196,7 +1357,7 @@ function renderFavorites() {
       container.innerHTML = `
         <div class="empty-state">
           No favorites matching ${q ? `<strong>"${esc(state.favFilter.search.trim())}"</strong>` : 'this filter'}.<br/>
-          <button type="button" class="btn btn-secondary btn-sm" id="resetFavFiltersBtn" style="margin-top:10px">Reset Filters</button>
+          <button type="button" class="btn btn-secondary btn-sm u-mt-3" id="resetFavFiltersBtn">Reset Filters</button>
         </div>`;
       $('#resetFavFiltersBtn')?.addEventListener('click', () => {
         state.favFilter.search = '';
@@ -1223,18 +1384,18 @@ function renderFavorites() {
           <div class="mini-stat">
             <span>${esc(sc.label)}:</span>
             <strong>${sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
-            <span style="margin-left:3px;font-size:0.72rem">/${sc.ideal}${esc(sc.unit)}</span>
+            <span class="u-ml-1 u-text-xs">/${sc.ideal}${esc(sc.unit)}</span>
           </div>
         `).join('')
-      : `<div class="muted" style="margin:0">No build entered yet — click "Set Up Build" to rate it from B to SSS+.</div>`;
+      : `<div class="muted u-m0">No build entered yet — click "Set Up Build" to rate it from B to SSS+.</div>`;
 
     return `
       <div class="fav-row" style="--game-accent:${getGameAccent(ch.game)}">
         <div class="char-identity">
           ${avatarHtml(ch, 46)}
-          <div style="min-width:0">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <strong style="font-size:1.03rem">${esc(ch.name)}</strong>
+          <div class="u-minw0">
+            <div class="u-row-wrap">
+              <strong class="u-text-md">${esc(ch.name)}</strong>
               <span class="badge badge-${ch.game}">${esc(gm.shortName)}</span>
               <span class="badge">${esc(ch.element)}</span>
             </div>
@@ -1249,11 +1410,11 @@ function renderFavorites() {
 
         <div class="fav-summary-stats">${statPills}</div>
 
-        <div style="display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+        <div class="u-row-end">
           ${evalRes
-            ? `<div style="text-align:right">
-                 <div class="rank-chip" style="color:${evalRes.rank.color};font-size:0.95rem">${evalRes.rank.grade} · ${evalRes.score}</div>
-                 <div class="muted" style="font-size:0.72rem;margin:2px 0 0">${esc(evalRes.rank.label)}</div>
+            ? `<div class="u-text-right">
+                 <div class="rank-chip fav-rank-chip grade-color" style="--grade-c:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</div>
+                 <div class="muted u-fav-rank-sub">${esc(evalRes.rank.label)}</div>
                </div>`
             : `<span class="badge">Unrated</span>`
           }
@@ -1421,7 +1582,7 @@ function renderModalHeader(ch) {
   const myBuildTabBtn = $('#modalTabs [data-tab="mybuild"]');
   if (myBuildTabBtn) {
     myBuildTabBtn.innerHTML = savedEval
-      ? `My Build &amp; Ranking <span class="tab-rank-pill" style="color:${savedEval.rank.color};border-color:${savedEval.rank.color}55">${savedEval.rank.grade}</span>`
+      ? `My Build &amp; Ranking <span class="tab-rank-pill grade-color" style="--grade-c:${gradeColor(savedEval.rank.grade)}">${savedEval.rank.grade}</span>`
       : 'My Build &amp; Ranking (B → SSS+)';
   }
   const piecesTabBtn = $('#piecesTabBtn');
@@ -1439,7 +1600,7 @@ function renderModalHeader(ch) {
   headerEl.style.setProperty('--game-glow', cardInfo?.glow || 'rgba(99, 102, 241, 0.22)');
 
   headerEl.innerHTML = `
-    ${cardInfo?.banner ? `<div class="char-hero-backdrop" style="background-image:url('${esc(cardInfo.banner)}')" aria-hidden="true"></div>` : ''}
+    ${cardInfo?.banner ? `<div class="char-hero-backdrop banner-bg" style="--banner-url:url('${esc(cardInfo.banner)}')" aria-hidden="true"></div>` : ''}
     <div class="char-hero-scrim" aria-hidden="true"></div>
 
     <div class="char-page-navrow">
@@ -1457,42 +1618,55 @@ function renderModalHeader(ch) {
       </div>
 
       <div class="char-page-nav-right">
-        ${savedEval ? `
-          <button type="button" class="char-header-rank-btn" data-switch-char-tab="mybuild" title="Jump to My Build & Ranking" style="--rank-accent:${savedEval.rank.color}">
-            <span class="char-header-rank-lbl">Saved Rank</span>
-            <strong class="char-header-rank-grade" style="color:${savedEval.rank.color}">${savedEval.rank.grade}</strong>
-            <span class="char-header-rank-score">${savedEval.score}</span>
-          </button>
-        ` : `
-          <button type="button" class="btn btn-primary btn-sm" data-switch-char-tab="mybuild" title="Enter your build to get a B to SSS+ rating">
-            Rate Build →
-          </button>
-        `}
+        ${ch.guideUrl ? `<a class="btn btn-secondary btn-sm char-ext-btn" href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Guide ↗</a>` : ''}
+        <a class="btn btn-secondary btn-sm char-ext-btn" href="${esc(prydwenUrl)}" target="_blank" rel="noopener">Prydwen.gg ↗</a>
         <button type="button" class="fav-btn char-page-fav ${isFav ? 'active' : ''}" id="modalFavBtn" data-fav="${esc(ch.id)}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${isFav ? 'true' : 'false'}">
           ${isFav ? '★' : '☆'}
         </button>
       </div>
     </div>
 
-    <div class="char-page-identity">
-      <div class="char-hero-portrait-frame rarity-${ch.rarity || 5}">
-        ${avatarHtml(ch, 80)}
+    <div class="char-page-hero-main">
+      <div class="char-page-identity">
+        <div class="char-hero-portrait-frame rarity-${ch.rarity || 5}">
+          ${avatarHtml(ch, 86)}
+        </div>
+        <div class="char-page-title-block">
+          <div class="char-page-title-row">
+            <h2 class="char-page-name">${esc(ch.name)}</h2>
+            ${ch.metaTier ? `<span class="badge badge-tier char-meta-pill">${esc(ch.metaTier)}</span>` : ''}
+          </div>
+          <div class="char-page-role-line">${esc(ch.role || 'Playable Character')}</div>
+          <div class="char-page-tags">
+            <span class="badge badge-${ch.game}">${esc(gm.name)}</span>
+            <span class="badge badge-rarity-${ch.rarity || 5}">${esc(rarityBadge)}</span>
+            <span class="badge">${esc(ch.element)}</span>
+            <span class="char-source-tag">Source: ${esc(ch.source || 'Local Catalog')}</span>
+          </div>
+        </div>
       </div>
-      <div class="char-page-title-block">
-        <div class="char-page-title-row">
-          <h2 class="char-page-name">${esc(ch.name)}</h2>
-          <span class="badge badge-${ch.game}">${esc(gm.name)}</span>
-          <span class="badge badge-rarity-${ch.rarity || 5}">${esc(rarityBadge)}</span>
-          <span class="badge">${esc(ch.element)}</span>
-          ${ch.metaTier ? `<span class="badge badge-tier">${esc(ch.metaTier)}</span>` : ''}
-        </div>
-        <div class="char-page-role-line">${esc(ch.role || 'Playable Character')}</div>
-        <div class="char-page-sub muted">
-          <span>Source: ${esc(ch.source || 'Local Catalog')}</span>
-          ${ch.guideUrl ? `<span>·</span><a href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Team Guide ↗</a>` : ''}
-          <span>·</span>
-          <a href="${esc(prydwenUrl)}" target="_blank" rel="noopener">Open on Prydwen.gg ↗</a>
-        </div>
+
+      <div class="char-hero-rating-slot">
+        ${savedEval ? `
+          <button type="button" class="char-hero-rank-card" data-switch-char-tab="mybuild" title="Open My Build & Ranking" style="--rank-accent:${gradeColor(savedEval.rank.grade)}">
+            <div class="char-hero-rank-left">
+              <span class="char-hero-rank-grade grade-color" style="--grade-c:${gradeColor(savedEval.rank.grade)}">${savedEval.rank.grade}</span>
+            </div>
+            <div class="char-hero-rank-info">
+              <span class="char-header-rank-lbl">Saved Build Rating</span>
+              <strong>${savedEval.score} <small>/ 100 · ${esc(savedEval.rank.label)}</small></strong>
+              <span class="char-hero-rank-cta">Inspect &amp; Edit →</span>
+            </div>
+          </button>
+        ` : `
+          <button type="button" class="char-hero-rank-card is-empty" data-switch-char-tab="mybuild" title="Enter your build to get a B to SSS+ rating">
+            <div class="char-hero-rank-info">
+              <span class="char-header-rank-lbl">Build Evaluation</span>
+              <strong>Not Rated Yet</strong>
+              <span class="char-hero-rank-cta">Rate Your Build (B → SSS+) →</span>
+            </div>
+          </button>
+        `}
       </div>
     </div>
   `;
@@ -1515,6 +1689,7 @@ function updateModalTabButtons() {
 }
 
 function renderModalBody() {
+  syncWorkspaceLayoutMode();
   const rawChar = state.characters.find((c) => c.id === state.modalCharId);
   if (!rawChar) return;
   const ch = getActiveCharVariant(rawChar);
@@ -1653,29 +1828,29 @@ function renderPiecesKpiHtml(pieceRes, gearWord) {
     <div class="pieces-kpi-row">
       <div class="pieces-kpi">
         <div class="pieces-kpi-label">Priority Substat Rolls</div>
-        <div class="pieces-kpi-val" style="color:#86efac">${summary.usefulRolls} / ${summary.totalRolls}</div>
+        <div class="pieces-kpi-val u-text-success">${summary.usefulRolls} / ${summary.totalRolls}</div>
         <div class="pieces-kpi-sub">${summary.usefulPct}% of all rolls hit needed stats</div>
       </div>
       ${summary.wantsCrit
         ? `<div class="pieces-kpi">
             <div class="pieces-kpi-label">Total Substat CRIT Value</div>
-            <div class="pieces-kpi-val" style="color:#fde047">${summary.totalCv} CV</div>
+            <div class="pieces-kpi-val u-text-star">${summary.totalCv} CV</div>
             <div class="pieces-kpi-sub">2 × CRIT Rate + CRIT DMG across ${summary.pieceCount} pieces</div>
           </div>`
         : `<div class="pieces-kpi">
             <div class="pieces-kpi-label">Effective Weighted Rolls</div>
-            <div class="pieces-kpi-val" style="color:#7dd3fc">${summary.effectiveRolls}</div>
+            <div class="pieces-kpi-val u-text-info">${summary.effectiveRolls}</div>
             <div class="pieces-kpi-sub">Scored strictly on this role's non-CRIT stats</div>
           </div>`
       }
       <div class="pieces-kpi">
         <div class="pieces-kpi-label">Average Piece Grade</div>
-        <div class="pieces-kpi-val" style="color:${summary.avgRank.color}">${summary.avgRank.grade} (${summary.avgScore})</div>
+        <div class="pieces-kpi-val grade-color" style="--grade-c:${gradeColor(summary.avgRank.grade)}">${summary.avgRank.grade} (${summary.avgScore})</div>
         <div class="pieces-kpi-sub">Across ${summary.pieceCount} equipped ${esc(gearWord.toLowerCase())}</div>
       </div>
       <div class="pieces-kpi">
         <div class="pieces-kpi-label">Biggest Upgrade Slot</div>
-        <div class="pieces-kpi-val" style="color:${topUpgrade ? '#fcd34d' : '#86efac'}">
+        <div class="pieces-kpi-val grade-color" style="--grade-c:${topUpgrade ? 'var(--warning)' : 'var(--success)'}">
           ${topUpgrade ? esc(topUpgrade.slotLabel) : 'All Solid'}
         </div>
         <div class="pieces-kpi-sub">
@@ -1698,7 +1873,7 @@ function buildPiecesTabHtml(ch) {
       <div class="empty-state">
         <strong>No individual ${esc(gearWord)} recorded for ${esc(ch.name)} yet.</strong><br/>
         You can enter your equipped pieces and substat rolls manually, or pull them automatically via <strong>UID Import (Enka.Network)</strong>.
-        <div class="btn-row" style="justify-content:center;margin-top:16px">
+        <div class="btn-row u-center-mt">
           <button type="button" class="btn btn-primary btn-sm" id="initManualPiecesBtn">
             + Add ${esc(gearWord)} & Rolls Manually
           </button>
@@ -1729,16 +1904,16 @@ function buildPiecesTabHtml(ch) {
       const slotSchema = schema.slots.find((s) => s.key === p.slotKey) || {};
       const analyzed = pieceRes?.pieces?.[pIdx];
       const rankChip = analyzed
-        ? `<span class="rank-chip" data-piece-rank="${pIdx}" style="color:${analyzed.rank.color}">${analyzed.rank.grade} · ${analyzed.score}</span>`
+        ? `<span class="rank-chip grade-color" data-piece-rank="${pIdx}" style="--grade-c:${gradeColor(analyzed.rank.grade)}">${analyzed.rank.grade} · ${analyzed.score}</span>`
         : '';
 
       const mainControl = slotSchema.fixedMain
-        ? `<div class="piece-edit-input" style="opacity:0.75">${esc(slotSchema.fixedMain.label)} (Fixed)</div>`
+        ? `<div class="piece-edit-input u-dim-md">${esc(slotSchema.fixedMain.label)} (Fixed)</div>`
         : `
           <div class="piece-picker-wrap">
             <button type="button" class="piece-picker-btn" data-open-picker="main-${pIdx}">
               <span>${esc(p.mainStat?.label || 'Select Main Stat')}</span>
-              <span style="opacity:0.6">▾</span>
+              <span class="u-dim">▾</span>
             </button>
             <div class="piece-picker-menu hidden" id="picker-main-${pIdx}">
               ${(slotSchema.mains || []).map((m) => `
@@ -1753,7 +1928,7 @@ function buildPiecesTabHtml(ch) {
           <div class="piece-picker-wrap">
             <button type="button" class="piece-picker-btn" data-open-picker="sub-${pIdx}-${sIdx}">
               <span>${esc(s.label || 'Pick Substat')}</span>
-              <span style="opacity:0.6">▾</span>
+              <span class="u-dim">▾</span>
             </button>
             <div class="piece-picker-menu hidden" id="picker-sub-${pIdx}-${sIdx}">
               ${schema.substats.map((opt) => `
@@ -1761,7 +1936,7 @@ function buildPiecesTabHtml(ch) {
               `).join('')}
             </div>
           </div>
-          <input type="number" step="0.1" class="piece-edit-input" data-sub-val="${pIdx}:${sIdx}" value="${esc(s.value ?? 0)}" placeholder="Val" title="Total substat value${s.unit ? ` (${s.unit})` : ''}" />
+          <input type="text" inputmode="decimal" class="piece-edit-input" data-sub-val="${pIdx}:${sIdx}" value="${esc(formatDecimalValue(s.value ?? 0))}" placeholder="Val" title="Total substat value${s.unit ? ` (${s.unit})` : ''}" />
           <div class="roll-stepper" title="Number of rolls (1 = base roll, 2 = +1 upgrade, etc.)">
             <button type="button" class="roll-step-btn" data-roll-delta="${pIdx}:${sIdx}:-1">−</button>
             <span class="roll-step-val" data-roll-label="${pIdx}:${sIdx}">${Number(s.rolls || 1)}r</span>
@@ -1774,11 +1949,11 @@ function buildPiecesTabHtml(ch) {
       return `
         <div class="piece-card">
           <div class="piece-head">
-            <div class="guide-item-lead" style="align-items:center">
+            <div class="guide-item-lead u-align-center">
               ${renderPieceSlotThumbHtml(ch.game, p.setName, p.slotKey, 'lg')}
               <div class="piece-slot-line">
                 <strong>${esc(p.slotLabel)}</strong>
-                <span class="muted" style="font-size:0.74rem">Max +${schema.maxLevel}</span>
+                <span class="muted u-text-xs">Max +${schema.maxLevel}</span>
               </div>
             </div>
             ${rankChip}
@@ -1791,13 +1966,13 @@ function buildPiecesTabHtml(ch) {
 
           <div class="piece-edit-main">
             ${mainControl}
-            <input type="number" step="0.1" class="piece-edit-input" data-piece-mainval="${pIdx}" value="${esc(p.mainStat?.value ?? 0)}" placeholder="Main val" title="Main stat value" />
+            <input type="text" inputmode="decimal" class="piece-edit-input" data-piece-mainval="${pIdx}" value="${esc(formatDecimalValue(p.mainStat?.value ?? 0))}" placeholder="Main val" title="Main stat value" />
           </div>
 
           <div class="piece-sub-edit-list">${subRowsHtml}</div>
 
           ${(p.substats || []).length < 4
-            ? `<button type="button" class="btn btn-secondary btn-sm" data-add-sub="${pIdx}" style="align-self:flex-start">+ Add Substat</button>`
+            ? `<button type="button" class="btn btn-secondary btn-sm u-self-start" data-add-sub="${pIdx}">+ Add Substat</button>`
             : ''
           }
         </div>
@@ -1810,7 +1985,7 @@ function buildPiecesTabHtml(ch) {
         <div class="pieces-toolbar">
           <div>
             <strong>Manual ${esc(gearWord)} & Roll Editor</strong>
-            <div class="muted" style="font-size:0.78rem;margin:2px 0 0">Adjust substats, values, and roll counts (1r = base roll, +1 per upgrade). Metrics update live.</div>
+            <div class="muted u-fav-rank-sub">Adjust substats, values, and roll counts (1r = base roll, +1 per upgrade). Metrics update live.</div>
           </div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary btn-sm" id="savePiecesBtn">Save ${esc(gearWord)} to Build</button>
@@ -1829,11 +2004,11 @@ function buildPiecesTabHtml(ch) {
   const { summary, distribution, pieces, upgradePriorities } = pieceRes;
   const maxRolls = Math.max(1, ...distribution.map((d) => d.rolls));
 
-  const distRowsHtml = distribution.map((d) => {
+  const renderDistRow = (d, isUnused = false) => {
     const barPct = Math.round((d.rolls / maxRolls) * 100);
     const tagLabel = d.tier === 'priority' ? 'Priority' : d.tier === 'minor' ? 'Minor' : 'Unused';
     return `
-      <div class="dist-row">
+      <div class="dist-row${isUnused ? ' is-unused' : ''}">
         <div class="dist-row-head">
           <span class="dist-row-left">
             <strong>${esc(d.label)}</strong>
@@ -1845,15 +2020,35 @@ function buildPiecesTabHtml(ch) {
           </span>
         </div>
         <div class="dist-bar-track">
-          <div class="dist-bar-fill tier-${d.tier}" style="width:${barPct}%"></div>
+          <div class="dist-bar-fill tier-${d.tier} dyn-w" style="--pct:${barPct}%"></div>
         </div>
       </div>
     `;
-  }).join('');
+  };
+
+  const usefulDist = distribution.filter((d) => d.tier !== 'dead');
+  const unusedDist = distribution.filter((d) => d.tier === 'dead');
+  const unusedRolls = unusedDist.reduce((sum, d) => sum + Number(d.rolls || 0), 0);
+
+  const unusedGroupHtml = unusedDist.length
+    ? `
+      <details class="dist-unused-details">
+        <summary class="dist-unused-summary">
+          <span>Other stats (${unusedDist.length}) · ${unusedRolls} wasted roll${unusedRolls === 1 ? '' : 's'}</span>
+          <span class="dist-unused-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="dist-unused-list">
+          ${unusedDist.map((d) => renderDistRow(d, true)).join('')}
+        </div>
+      </details>
+    `
+    : '';
+
+  const distRowsHtml = `${usefulDist.map((d) => renderDistRow(d, false)).join('')}${unusedGroupHtml}`;
 
   const upgradeListHtml = upgradePriorities.length
     ? `
-      <ul class="suggestion-list" style="margin-top:0">
+      <ul class="suggestion-list u-m0">
         ${upgradePriorities.map((p) => `
           <li class="suggestion-item prio-${p.mainStatus === 'off' || p.score < 64 ? 'high' : 'medium'}">
             <strong>${esc(p.slotLabel)} (${p.rank.grade} · ${p.score})</strong> — ${esc(p.advice || `Only ${p.usefulRolls}/${p.totalRolls} priority rolls.`)}
@@ -1861,7 +2056,7 @@ function buildPiecesTabHtml(ch) {
         `).join('')}
       </ul>
     `
-    : `<div class="info-callout" style="margin:0">Every equipped piece meets high endgame substat quality — no weak pieces detected!</div>`;
+    : `<div class="info-callout u-m0">Every equipped piece meets high endgame substat quality — no weak pieces detected!</div>`;
 
   const pieceCardsHtml = pieces.map((p) => {
     const mainBadge =
@@ -1889,7 +2084,7 @@ function buildPiecesTabHtml(ch) {
     return `
       <div class="piece-card ${p.isUpgradeTarget ? 'upgrade-target' : ''}">
         <div class="piece-head">
-          <div class="guide-item-lead" style="align-items:center">
+          <div class="guide-item-lead u-align-center">
             ${renderPieceSlotThumbHtml(ch.game, p.setName, p.slotKey, 'lg')}
             <div class="piece-head-left">
               <div class="piece-slot-line">
@@ -1900,7 +2095,7 @@ function buildPiecesTabHtml(ch) {
               <div class="piece-set-name">${esc(p.setName)}</div>
             </div>
           </div>
-          <span class="rank-chip" style="color:${p.rank.color}">${p.rank.grade} · ${p.score}</span>
+          <span class="rank-chip grade-color" style="--grade-c:${gradeColor(p.rank.grade)}">${p.rank.grade} · ${p.score}</span>
         </div>
 
         <div class="piece-main-row">
@@ -1912,8 +2107,8 @@ function buildPiecesTabHtml(ch) {
 
         <div class="piece-foot">
           <div class="piece-metrics">
-            <span>Priority Rolls: <strong style="color:#f1f5f9">${p.usefulRolls}/${p.totalRolls}</strong></span>
-            ${summary.wantsCrit ? `<span>CRIT Value: <strong style="color:#fde047">${p.cv} CV</strong></span>` : `<span>Effective: <strong style="color:#f1f5f9">${p.effectiveRolls}</strong></span>`}
+            <span>Priority Rolls: <strong class="u-text-primary">${p.usefulRolls}/${p.totalRolls}</strong></span>
+            ${summary.wantsCrit ? `<span>CRIT Value: <strong class="u-text-star">${p.cv} CV</strong></span>` : `<span>Effective: <strong class="u-text-primary">${p.effectiveRolls}</strong></span>`}
           </div>
           ${p.advice ? `<div class="piece-advice">${esc(p.advice)}</div>` : ''}
         </div>
@@ -1921,15 +2116,39 @@ function buildPiecesTabHtml(ch) {
     `;
   }).join('');
 
+  // Group equipped pieces by set name to display active 2pc/4pc set bonuses cleanly
+  const setCountsMap = new Map();
+  for (const p of pieces) {
+    const sn = String(p.setName || '').trim();
+    if (!sn) continue;
+    setCountsMap.set(sn, (setCountsMap.get(sn) || 0) + 1);
+  }
+  const activeSetsHtml = [...setCountsMap.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([setName, count]) => {
+      const bonusTag = count >= 4 ? '4pc Active' : count >= 2 ? '2pc Active' : `${count}pc`;
+      const isBonus = count >= 2;
+      return `
+        <div class="active-set-row">
+          <div class="active-set-lead">
+            ${renderSetThumbHtml(ch.game, setName, 'sm')}
+            <strong>${esc(setName)}</strong>
+          </div>
+          <span class="badge ${isBonus ? 'badge-curated' : ''}">${bonusTag} (${count})</span>
+        </div>
+      `;
+    })
+    .join('');
+
   return `
     ${renderRoleSwitcherHtml(ch)}
 
     <div class="pieces-toolbar">
-      <div class="muted" style="font-size:0.8rem;margin:0">
-        Inspect substat roll distribution, piece-by-piece grades, and priority upgrade slots.
+      <div class="muted u-text-sm u-m0">
+        Inspect substat roll distribution, active set bonuses, piece-by-piece grades, and priority upgrade slots.
       </div>
       <button type="button" class="btn btn-secondary btn-sm" id="editPiecesBtn">
-        Edit ${esc(gearWord)} & Rolls
+        Edit ${esc(gearWord)} &amp; Rolls
       </button>
     </div>
 
@@ -1939,17 +2158,26 @@ function buildPiecesTabHtml(ch) {
       <div class="dist-panel">
         <h3>
           <span>Substat Roll Distribution</span>
-          <span class="muted" style="font-size:0.74rem;font-weight:500;margin:0">${summary.totalRolls} total rolls across ${summary.pieceCount} pieces</span>
+          <span class="muted u-piece-sub-meta">${summary.totalRolls} total rolls across ${summary.pieceCount} pieces</span>
         </h3>
         <div class="dist-list">${distRowsHtml}</div>
       </div>
 
-      <div class="dist-panel">
-        <h3><span>Where to Improve First</span></h3>
-        ${upgradeListHtml}
-        <p class="muted" style="font-size:0.75rem;margin:12px 0 0">
-          Rolls are classified strictly using <strong>${esc(ch.name)}</strong>'s active guide role (${esc(ch.activeBuildMeta?.roleName || ch.role || 'Standard')}). Switch roles above to compare roll efficiency for alternate builds.
-        </p>
+      <div class="dist-side-col">
+        ${activeSetsHtml ? `
+          <div class="dist-panel">
+            <h3><span>Equipped Set Breakdown</span></h3>
+            <div class="active-sets-list">${activeSetsHtml}</div>
+          </div>
+        ` : ''}
+
+        <div class="dist-panel">
+          <h3><span>Where to Improve First</span></h3>
+          ${upgradeListHtml}
+          <p class="muted u-piece-footnote">
+            Rolls are classified using <strong>${esc(ch.name)}</strong>'s active guide role (${esc(ch.activeBuildMeta?.roleName || ch.role || 'Standard')}). Switch roles above to compare roll efficiency for alternate builds.
+          </p>
+        </div>
       </div>
     </div>
 
@@ -1993,7 +2221,7 @@ function wirePiecesEditorEvents(ch) {
       pieceRes.pieces.forEach((p, idx) => {
         const chip = $(`[data-piece-rank="${idx}"]`);
         if (chip) {
-          chip.style.color = p.rank.color;
+          chip.style.setProperty('--grade-c', gradeColor(p.rank.grade));
           chip.textContent = `${p.rank.grade} · ${p.score}`;
         }
       });
@@ -2017,16 +2245,26 @@ function wirePiecesEditorEvents(ch) {
       }
     } else if (t.dataset.pieceMainval !== undefined) {
       const p = state.draftBuild.pieces[Number(t.dataset.pieceMainval)];
-      if (p && p.mainStat) p.mainStat.value = Number(t.value || 0);
+      const parsed = parseDecimalInput(t.value);
+      if (p && p.mainStat) p.mainStat.value = parsed === '' ? 0 : parsed;
     } else if (t.dataset.subVal !== undefined) {
       const [pi, si] = t.dataset.subVal.split(':').map(Number);
       const sub = state.draftBuild.pieces[pi]?.substats?.[si];
       if (sub) {
-        sub.value = Number(t.value || 0);
+        const parsed = parseDecimalInput(t.value);
+        sub.value = parsed === '' ? 0 : parsed;
         refreshLiveMetrics();
       }
     }
   });
+
+  body.addEventListener('blur', (e) => {
+    const t = e.target;
+    if (t.dataset.pieceMainval !== undefined || t.dataset.subVal !== undefined) {
+      const parsed = parseDecimalInput(t.value);
+      t.value = parsed === '' ? '0' : formatDecimalValue(parsed);
+    }
+  }, true);
 
   // Custom dark pickers, roll stepper buttons, add/remove substats
   body.addEventListener('click', (e) => {
@@ -2176,7 +2414,7 @@ function buildGuideTabHtml(ch) {
         </h3>
         ${overviewList.slice(0, 2).map((p) => `<p>${esc(p)}</p>`).join('')}
         ${overviewList.length > 2
-          ? `<details class="note-details"><summary>Show ${overviewList.length - 2} more note(s)</summary><div style="margin-top:8px">${overviewList.slice(2).map((p) => `<p>${esc(p)}</p>`).join('')}</div></details>`
+          ? `<details class="note-details"><summary>Show ${overviewList.length - 2} more note(s)</summary><div class="u-mt-2">${overviewList.slice(2).map((p) => `<p>${esc(p)}</p>`).join('')}</div></details>`
           : ''
         }
         ${tipsList.length
@@ -2205,12 +2443,23 @@ function buildGuideTabHtml(ch) {
     </li>
   `;
 
-  const weaponsHtml = (b.weapons || []).map((w) => renderGuideEntry(w, 'weapon')).join('');
+  const allWeapons = b.weapons || [];
+  const primaryWeapons = allWeapons.slice(0, 5);
+  const extraWeapons = allWeapons.slice(5);
+  const weaponsHtml = primaryWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('');
+  const extraWeaponsHtml = extraWeapons.length
+    ? `
+      <details class="note-details u-mt-3">
+        <summary>Show ${extraWeapons.length} more recommended ${esc(gm.weaponLabel)}s</summary>
+        <ul class="guide-list u-mt-2">${extraWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
+      </details>
+    `
+    : '';
   const condWeaponsHtml = (b.conditionalWeapons || []).length
     ? `
-      <details class="note-details" style="margin-top:10px">
+      <details class="note-details u-mt-3">
         <summary>Conditional / Situational ${esc(gm.weaponLabel)}s (${b.conditionalWeapons.length})</summary>
-        <ul class="guide-list" style="margin-top:8px">${b.conditionalWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
+        <ul class="guide-list u-mt-2">${b.conditionalWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
       </details>
     `
     : '';
@@ -2218,9 +2467,9 @@ function buildGuideTabHtml(ch) {
   const setsHtml = (b.sets || []).map((s) => renderGuideEntry(s, 'set')).join('');
   const condSetsHtml = (b.conditionalSets || []).length
     ? `
-      <details class="note-details" style="margin-top:10px">
+      <details class="note-details u-mt-3">
         <summary>Conditional / Situational Sets (${b.conditionalSets.length})</summary>
-        <ul class="guide-list" style="margin-top:8px">${b.conditionalSets.map((s) => renderGuideEntry(s, 'set')).join('')}</ul>
+        <ul class="guide-list u-mt-2">${b.conditionalSets.map((s) => renderGuideEntry(s, 'set')).join('')}</ul>
       </details>
     `
     : '';
@@ -2240,7 +2489,7 @@ function buildGuideTabHtml(ch) {
       const chips = detailed.map((item) => `
         <span class="chip">
           ${esc(item.label)}
-          ${item.conditional ? `<span class="cond-badge" style="margin-left:4px">Conditional</span>` : ''}
+          ${item.conditional ? `<span class="cond-badge u-ml-1">Conditional</span>` : ''}
         </span>
       `).join('');
       const itemNotes = detailed.filter((item) => item.note);
@@ -2276,8 +2525,8 @@ function buildGuideTabHtml(ch) {
           <span class="guide-target-range">${t.min}${esc(t.unit || '')} – <em>${t.ideal}${esc(t.unit || '')}</em></span>
         </div>
         <div class="guide-target-meter" aria-hidden="true">
-          <span class="guide-target-min-bar" style="width:${ratioPct}%"></span>
-          <span class="guide-target-ideal-zone" style="left:${ratioPct}%;width:${100 - ratioPct}%"></span>
+          <span class="guide-target-min-bar dyn-w" style="--pct:${ratioPct}%"></span>
+          <span class="guide-target-ideal-zone dyn-range" style="--left:${ratioPct}%;--pct:${100 - ratioPct}%"></span>
         </div>
         ${t.note ? `<div class="guide-item-note">${esc(t.note)}</div>` : ''}
       </div>
@@ -2295,7 +2544,7 @@ function buildGuideTabHtml(ch) {
           <span><span class="substat-rank ${i === 0 ? 'rank-1' : i < 3 ? 'rank-top' : ''}">${i + 1}</span><strong>${esc(label)}</strong></span>
           ${cond ? `<span class="cond-badge">Conditional</span>` : i === 0 ? `<span class="badge badge-tier">Top Priority</span>` : ''}
         </div>
-        ${note ? `<div class="guide-item-note" style="margin-left:30px">${esc(note)}</div>` : ''}
+        ${note ? `<div class="guide-item-note u-note-indent-sm">${esc(note)}</div>` : ''}
       </li>
     `;
   }).join('');
@@ -2308,14 +2557,14 @@ function buildGuideTabHtml(ch) {
     return `
       <li class="substat-row ${i < 2 ? 'is-top-priority' : ''}">
         <div class="substat-row-top">
-          <span style="gap:8px">
-            <span class="substat-rank ${i === 0 ? 'rank-1' : ''}" style="margin-right:0">${i + 1}</span>
+          <span class="u-row-wrap">
+            <span class="substat-rank ${i === 0 ? 'rank-1' : ''} u-mr-0">${i + 1}</span>
             ${renderSkillIconHtml(ch, label)}
             <strong>${esc(label)}</strong>
           </span>
           ${approx ? `<span class="badge" title="Roughly equal priority">≈ Equal</span>` : ''}
         </div>
-        ${note ? `<div class="guide-item-note" style="margin-left:68px">${esc(note)}</div>` : ''}
+        ${note ? `<div class="guide-item-note u-note-indent-lg">${esc(note)}</div>` : ''}
       </li>
     `;
   }).join('');
@@ -2371,45 +2620,69 @@ function buildGuideTabHtml(ch) {
     ${renderRoleSwitcherHtml(ch)}
     ${quickSummaryHtml}
     ${overviewHtml}
-    <div class="guide-grid">
-      <div class="guide-box">
-        <h3>Recommended ${esc(gm.weaponLabel)}s</h3>
-        <ul class="guide-list">${weaponsHtml || '<li class="muted">No data</li>'}</ul>
-        ${condWeaponsHtml}
-        ${renderNotesBlockHtml(notes.weapons, 'Weapon Considerations')}
+    <div class="guide-columns">
+      <div class="guide-col">
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Recommended ${esc(gm.weaponLabel)}s</h3>
+            ${allWeapons.length ? `<span class="guide-count-pill">${allWeapons.length}</span>` : ''}
+          </div>
+          <ul class="guide-list">${weaponsHtml || '<li class="muted">No data</li>'}</ul>
+          ${extraWeaponsHtml}
+          ${condWeaponsHtml}
+          ${renderNotesBlockHtml(notes.weapons, 'Weapon Considerations')}
+        </div>
+
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Skill / Talent Priority</h3>
+          </div>
+          <ul class="substat-list">${skillsHtml || '<li class="muted">No data</li>'}</ul>
+          ${renderNotesBlockHtml(notes.talents, 'Talent Notes')}
+        </div>
       </div>
 
-      <div class="guide-box">
-        <h3>${esc(gm.setLabel)}</h3>
-        <ul class="guide-list">${setsHtml || '<li class="muted">No data</li>'}</ul>
-        ${condSetsHtml}
-        ${renderNotesBlockHtml(notes.artifacts, 'Artifact Set Considerations')}
+      <div class="guide-col">
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>${esc(gm.setLabel)}</h3>
+            ${(b.sets || []).length ? `<span class="guide-count-pill">${b.sets.length}</span>` : ''}
+          </div>
+          <ul class="guide-list">${setsHtml || '<li class="muted">No data</li>'}</ul>
+          ${condSetsHtml}
+          ${renderNotesBlockHtml(notes.artifacts, 'Artifact Set Considerations')}
+        </div>
+
+        ${secondarySetsHtml}
+
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Main Stats by Slot</h3>
+            <span class="guide-sub-hint">Primary</span>
+          </div>
+          <div class="guide-list">${mainStatsHtml}</div>
+          ${renderNotesBlockHtml(notes.mainStats, 'Main Stat Considerations')}
+        </div>
       </div>
 
-      ${secondarySetsHtml}
+      <div class="guide-col guide-col-stats">
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Endgame Stat Targets</h3>
+            <span class="guide-sub-hint">Build Rating</span>
+          </div>
+          <div class="guide-list">${targetsHtml || '<li class="muted">No specific stat threshold required for this role</li>'}</div>
+          ${showFavCallout ? `<div class="fav-callout"><strong>Favonius Note:</strong> CRIT Rate is NOT required by default for this build, but if you equip a Favonius weapon, aim for ~30–40% CRIT Rate to trigger its passive consistently.</div>` : ''}
+        </div>
 
-      <div class="guide-box">
-        <h3>Main Stats by Slot</h3>
-        <div class="guide-list">${mainStatsHtml}</div>
-        ${renderNotesBlockHtml(notes.mainStats, 'Main Stat Considerations')}
-      </div>
-
-      <div class="guide-box">
-        <h3>Priority Substats</h3>
-        <ul class="substat-list">${substatsHtml || '<li class="muted">No substat priority listed</li>'}</ul>
-        ${renderNotesBlockHtml(notes.substats, 'Substat Considerations')}
-      </div>
-
-      <div class="guide-box">
-        <h3>Endgame Stat Targets (Build Rating)</h3>
-        <div class="guide-list">${targetsHtml || '<li class="muted">No specific stat threshold required for this role</li>'}</div>
-        ${showFavCallout ? `<div class="fav-callout"><strong>Favonius Note:</strong> CRIT Rate is NOT required by default for this build, but if you equip a Favonius weapon, aim for ~30–40% CRIT Rate to trigger its passive consistently.</div>` : ''}
-      </div>
-
-      <div class="guide-box">
-        <h3>Skill / Talent Priority</h3>
-        <ul class="substat-list">${skillsHtml || '<li class="muted">No data</li>'}</ul>
-        ${renderNotesBlockHtml(notes.talents, 'Talent Notes')}
+        <div class="guide-box">
+          <div class="guide-box-head">
+            <h3>Priority Substats</h3>
+            <span class="guide-sub-hint">Secondary</span>
+          </div>
+          <ul class="substat-list">${substatsHtml || '<li class="muted">No substat priority listed</li>'}</ul>
+          ${renderNotesBlockHtml(notes.substats, 'Substat Considerations')}
+        </div>
       </div>
     </div>
   `;
@@ -2479,16 +2752,15 @@ function findCharByMemberName(game, memberName) {
 function renderMiniCharAvatarHtml(ch, fallbackName, size = 34) {
   const mono = esc(initials(ch?.name || fallbackName));
   const rar = ch?.rarity ? `rarity-${ch.rarity}` : '';
-  const style = `width:${size}px;height:${size}px`;
   if (ch?.icon) {
     return `
-      <span class="team-char-avatar ${rar}" style="${style}">
+      <span class="team-char-avatar avatar-sized ${rar}" style="--sz:${size}px">
         <span class="team-char-avatar-fb">${mono}</span>
         <img src="${esc(proxyImgUrl(ch.icon))}" alt="${esc(ch.name)}" width="${size}" height="${size}" decoding="async" onload="this.previousElementSibling?.remove()" onerror="this.remove()" />
       </span>
     `;
   }
-  return `<span class="team-char-avatar ${rar}" style="${style}"><span class="team-char-avatar-fb">${mono}</span></span>`;
+  return `<span class="team-char-avatar avatar-sized ${rar}" style="--sz:${size}px"><span class="team-char-avatar-fb">${mono}</span></span>`;
 }
 
 function buildTeamsTabHtml(ch) {
@@ -2546,11 +2818,11 @@ function buildTeamsTabHtml(ch) {
             : null;
 
           const topContent = `
-            ${renderMiniCharAvatarHtml(slot.linked, displayName, 44)}
+            ${renderMiniCharAvatarHtml(slot.linked, displayName, 48)}
             <div class="team-slot-info">
               <div class="team-slot-name-row">
                 <span class="team-slot-name" title="${esc(displayName)}">${esc(displayName)}</span>
-                ${builtRec ? `<span class="team-slot-rank" style="color:${builtRec.rank.color};border-color:${builtRec.rank.color}55" title="Your saved build: ${builtRec.rank.grade} (${builtRec.score})">${builtRec.rank.grade}</span>` : ''}
+                ${builtRec ? `<span class="team-slot-rank grade-color" style="--grade-c:${gradeColor(builtRec.rank.grade)}" title="Your saved build: ${builtRec.rank.grade} (${builtRec.score})">${builtRec.rank.grade}</span>` : ''}
               </div>
               <div class="team-slot-meta">
                 ${slot.isCurrent
@@ -2830,7 +3102,7 @@ function buildEvaluatorTabHtml(ch) {
             : `<span class="stat-opt-badge">Optional</span>`}
         </div>
         <div class="stat-input-wrap">
-          <input type="number" step="0.1" data-stat="${f.key}" value="${esc(val)}" placeholder="${target ? target.ideal : '—'}" />
+          <input type="text" inputmode="decimal" data-stat="${f.key}" value="${esc(formatDecimalValue(val))}" placeholder="${target ? target.ideal : '—'}" />
           ${f.unit ? `<span class="stat-unit-suffix">${esc(f.unit)}</span>` : ''}
         </div>
       </div>
@@ -2899,8 +3171,8 @@ function buildEvaluatorTabHtml(ch) {
           <div class="eval-equip-stack">
             <div class="eval-equip-row">
               <div class="eval-equip-thumb" id="edWeaponThumb">${renderWeaponThumbHtml(ch.game, d.weapon)}</div>
-              <div class="form-group" style="flex:1;min-width:0">
-                <label>${esc(gm.weaponLabel)} <span class="muted" style="font-size:0.71rem">(${choices.weapons.length} options)</span></label>
+              <div class="form-group u-grow">
+                <label>${esc(gm.weaponLabel)} <span class="muted u-text-xs">(${choices.weapons.length} options)</span></label>
                 <div class="combo-wrap">
                   <input type="text" id="edWeapon" autocomplete="off" value="${esc(d.weapon)}" placeholder="Click to browse all or type to search..." />
                   <span class="combo-caret">▾</span>
@@ -2912,7 +3184,7 @@ function buildEvaluatorTabHtml(ch) {
             <div class="eval-sets-grid">
               <div class="eval-equip-row">
                 <div class="eval-equip-thumb" id="edPrimarySetThumb">${renderSetThumbHtml(ch.game, d.primarySet)}</div>
-                <div class="form-group" style="flex:1;min-width:0">
+                <div class="form-group u-grow">
                   <label>${esc(gm.setLabel)}</label>
                   <div class="combo-wrap">
                     <input type="text" id="edPrimarySet" autocomplete="off" value="${esc(d.primarySet)}" placeholder="Search any set..." />
@@ -2923,7 +3195,7 @@ function buildEvaluatorTabHtml(ch) {
               </div>
               <div class="eval-equip-row">
                 <div class="eval-equip-thumb" id="edSecondarySetThumb">${renderSetThumbHtml(ch.game, d.secondarySet)}</div>
-                <div class="form-group" style="flex:1;min-width:0">
+                <div class="form-group u-grow">
                   <label>${esc(gm.secondarySetLabel)}</label>
                   <div class="combo-wrap">
                     <input type="text" id="edSecondarySet" autocomplete="off" value="${esc(d.secondarySet)}" placeholder="Optional 2pc / Planar..." />
@@ -2940,7 +3212,7 @@ function buildEvaluatorTabHtml(ch) {
         <div class="eval-card">
           <div class="eval-card-head">
             <span class="eval-sec-title"><span class="eval-sec-dot dot-cyan"></span>Main Stats by Slot</span>
-            <span class="muted" style="font-size:0.72rem">Click a quick chip or type any stat</span>
+            <span class="muted u-text-xs">Click a quick chip or type any stat</span>
           </div>
           <div class="ms-slots-grid ${gm.slots.length === 3 ? 'cols-3' : 'cols-2'}">
             ${slotInputs}
@@ -2951,16 +3223,16 @@ function buildEvaluatorTabHtml(ch) {
         <div class="eval-card">
           <div class="eval-card-head">
             <span class="eval-sec-title"><span class="eval-sec-dot dot-green"></span>Key Scored Stats</span>
-            <span class="muted" style="font-size:0.72rem">Directly affects live B → SSS+ rank</span>
+            <span class="muted u-text-xs">Directly affects Target Stats score (max 35 pts)</span>
           </div>
           ${scoredFields.length
             ? `<div class="stat-cards-grid ${scoredFields.length === 2 ? 'cols-2' : 'cols-3'}">${scoredHtml}</div>`
-            : `<p class="muted" style="margin:0;font-size:0.82rem">This role has no strict numeric stat threshold — ranking focuses on Weapon, Sets & Main Stats.</p>`}
+            : `<p class="muted u-m0 u-text-sm">This role has no strict numeric stat threshold — ranking focuses on Weapon, Sets & Main Stats.</p>`}
 
           ${optionalFields.length ? `
             <details class="optional-stats-details" ${hasAnyOptionalFilled || !scoredFields.length ? 'open' : ''}>
               <summary>Additional / Optional Stats (${optionalFields.length})</summary>
-              <div class="stat-cards-grid cols-3" style="margin-top:10px">${optionalHtml}</div>
+              <div class="stat-cards-grid cols-3 u-mt-3">${optionalHtml}</div>
             </details>
           ` : ''}
         </div>
@@ -3011,7 +3283,7 @@ function wireEvaluatorEvents(ch) {
       d.mainStats[inp.dataset.mainstat] = inp.value;
     });
     $$('#buildEditorForm [data-stat]').forEach((inp) => {
-      d.stats[inp.dataset.stat] = inp.value === '' ? '' : Number(inp.value);
+      d.stats[inp.dataset.stat] = parseDecimalInput(inp.value);
     });
     refreshEquipThumbs();
     refreshQuickMainStatChips();
@@ -3019,6 +3291,13 @@ function wireEvaluatorEvents(ch) {
   };
 
   $('#buildEditorForm').addEventListener('input', syncDraft);
+  $('#buildEditorForm').addEventListener('blur', (e) => {
+    const inp = e.target;
+    if (inp?.dataset?.stat !== undefined) {
+      const parsed = parseDecimalInput(inp.value);
+      inp.value = parsed === '' ? '' : formatDecimalValue(parsed);
+    }
+  }, true);
 
   // Quick-pick main stat chips
   $('#buildEditorForm').addEventListener('click', (e) => {
@@ -3073,8 +3352,8 @@ function wireEvaluatorEvents(ch) {
       const chips = keys.map((k) => `<span class="badge badge-curated">${esc(labelMap[k] || k)}: ${esc(detected[k])}</span>`).join(' ');
       fb.innerHTML = `
         <div><strong>Detected ${keys.length} stats${res.level ? ` + Lv.${res.level}` : ''}:</strong></div>
-        <div class="badge-row" style="margin-top:6px">${chips}</div>
-        ${res.rawLines?.length ? `<details><summary style="cursor:pointer;color:var(--muted)">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
+        <div class="badge-row u-mt-2">${chips}</div>
+        ${res.rawLines?.length ? `<details><summary class="u-clickable-muted">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
       `;
       showToast(`OCR complete: ${keys.length} stats filled!`);
     } else {
@@ -3082,7 +3361,7 @@ function wireEvaluatorEvents(ch) {
         <div class="suggestion-item prio-medium">
           No stats detected in the image. Try cropping tighter around the Stats panel with readable labels and values.
         </div>
-        ${res.rawLines?.length ? `<details><summary style="cursor:pointer;color:var(--muted)">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
+        ${res.rawLines?.length ? `<details><summary class="u-clickable-muted">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
       `;
     }
   };
@@ -3230,9 +3509,9 @@ function drawTruncText(ctx, text, x, y, maxW) {
 async function generateBuildSummaryCardDataUrl(ch, build, ev) {
   const gm = GAME_META[ch.game];
   const themeMap = {
-    genshin: { bg1: '#0d1526', bg2: '#152238', card: 'rgba(15, 25, 45, 0.86)', accent: '#d8b268', accent2: '#58b4e8', text: '#f7f3e8', muted: '#9eb1c9', banner: '/banners/genshin.webp' },
-    hsr: { bg1: '#0a0c1b', bg2: '#151936', card: 'rgba(18, 22, 46, 0.88)', accent: '#a78bfa', accent2: '#f0c44d', text: '#f2f4ff', muted: '#959ec4', banner: '/banners/hsr.webp' },
-    zzz: { bg1: '#0c0d10', bg2: '#181b22', card: 'rgba(20, 22, 28, 0.9)', accent: '#ff6b1a', accent2: '#f8fafc', text: '#f8fafc', muted: '#9ca3af', banner: '/banners/zzz.webp' }
+    genshin: { bg1: '#081116', bg2: '#102029', card: 'rgba(14, 27, 36, 0.88)', accent: '#22d3ee', accent2: '#2dd4bf', text: '#eef8fa', muted: '#86a6b0', banner: '/banners/genshin.webp' },
+    hsr: { bg1: '#090b16', bg2: '#141930', card: 'rgba(18, 22, 46, 0.88)', accent: '#8b5cf6', accent2: '#60a5fa', text: '#f1f4ff', muted: '#8f9bc2', banner: '/banners/hsr.webp' },
+    zzz: { bg1: '#0c0d10', bg2: '#181b21', card: 'rgba(20, 22, 28, 0.9)', accent: '#ff6b1a', accent2: '#f59e0b', text: '#f8fafc', muted: '#979eaa', banner: '/banners/zzz.webp' }
   };
   const th = themeMap[ch.game] || themeMap.genshin;
 
@@ -3366,15 +3645,16 @@ async function generateBuildSummaryCardDataUrl(ch, build, ev) {
   const pct = Math.max(0, Math.min(100, Number(ev.score) || 0)) / 100;
   ctx.beginPath();
   ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
-  ctx.strokeStyle = ev.rank.color || th.accent;
+  const rankColor = resolveGradeColor(ev.rank.grade);
+  ctx.strokeStyle = rankColor || th.accent;
   ctx.lineWidth = 11;
   ctx.lineCap = 'round';
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = ev.rank.color || th.accent;
-  ctx.font = `900 40px ${fontSans}`;
+  ctx.fillStyle = rankColor || th.accent;
+  ctx.font = `800 40px ${fontSans}`;
   ctx.fillText(ev.rank.grade, cx, cy - 8);
   ctx.fillStyle = th.text;
   ctx.font = `700 18px ${fontSans}`;
@@ -3637,24 +3917,36 @@ function updateLiveEvaluation(ch) {
     d.secondarySet ? `<span class="rank-loadout-pill" title="${esc(d.secondarySet)}">${renderSetThumbHtml(ch.game, d.secondarySet, 'xs')}<span>${esc(d.secondarySet)}</span></span>` : ''
   ].filter(Boolean).join('');
 
+  const rankColorVar = gradeColor(ev.rank.grade);
   const activeScaleIdx = RANK_SCALE_STEPS.indexOf(ev.rank.grade);
   const scaleHtml = RANK_SCALE_STEPS.map((g, idx) => {
     const cls = idx === activeScaleIdx ? 'is-active' : idx < activeScaleIdx ? 'is-passed' : '';
-    return `<span class="rank-scale-step ${cls}" style="${idx === activeScaleIdx ? `--step-c:${ev.rank.color}` : ''}">${g}</span>`;
+    return `<span class="rank-scale-step ${cls}" style="${idx === activeScaleIdx ? `--step-c:${rankColorVar}` : ''}">${g}</span>`;
   }).join('');
 
+  const weakStats = (ev.statComparisons || [])
+    .filter((sc) => sc.status === 'low' || sc.status === 'overcap' || sc.status === 'missing')
+    .map((sc) => sc.label);
+  const pieceEvalForSummary = Array.isArray(d.pieces) && d.pieces.length ? evaluatePieces(ch, d) : null;
+  const weakSlots = (pieceEvalForSummary?.upgradePriorities || []).slice(0, 3).map((p) => p.slotLabel);
+  const growthParts = [];
+  if (weakStats.length) growthParts.push(weakStats.join(', '));
+  if (weakSlots.length) growthParts.push(weakSlots.join(', '));
+  const growthSummaryHtml = growthParts.length
+    ? `<div class="rank-growth-line"><span class="rank-growth-lbl">Room to improve:</span> ${esc(growthParts.join(' · '))}</div>`
+    : '';
+
   panel.innerHTML = `
-    <div class="rank-hero-modern" style="--rank-accent:${ev.rank.color}">
+    <div class="rank-hero-modern" style="--rank-accent:${rankColorVar}">
       <div class="rank-ring-wrap">
         <svg class="rank-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
           <circle class="rank-ring-bg" cx="50" cy="50" r="${ringR}" />
-          <circle class="rank-ring-fg" cx="50" cy="50" r="${ringR}"
-            stroke="${ev.rank.color}"
+          <circle class="rank-ring-fg grade-stroke" cx="50" cy="50" r="${ringR}" style="--grade-c:${rankColorVar}"
             stroke-dasharray="${ringCirc.toFixed(1)}"
             stroke-dashoffset="${ringOffset.toFixed(1)}" />
         </svg>
         <div class="rank-ring-center">
-          <span class="rank-ring-grade" style="color:${ev.rank.color}">${ev.rank.grade}</span>
+          <span class="rank-ring-grade grade-color" style="--grade-c:${rankColorVar}">${ev.rank.grade}</span>
           <span class="rank-ring-sub">${ev.score}<small>/100</small></span>
         </div>
       </div>
@@ -3662,6 +3954,7 @@ function updateLiveEvaluation(ch) {
       <div class="rank-hero-meta">
         <div class="rank-eyebrow">Live Build Rating</div>
         <div class="rank-verdict">${esc(ev.rank.label)}</div>
+        ${growthSummaryHtml}
         <div class="rank-hero-badges">
           ${ev.breakdown.stats.bonus > 0 ? `<span class="badge badge-curated">+${ev.breakdown.stats.bonus} Excellence Bonus</span>` : ''}
           <span class="badge">Lv.${esc(d.level || 1)} · ${esc(ch.game === 'genshin' ? `C${d.constellation || 0}` : ch.game === 'hsr' ? `E${d.constellation || 0}` : `M${d.constellation || 0}`)}</span>
@@ -3681,9 +3974,12 @@ function updateLiveEvaluation(ch) {
           <div class="pillar-card">
             <div class="pillar-head">
               <span class="pillar-name">${esc(p.label)}</span>
-              <strong class="pillar-score">${p.score}<span class="muted">/${p.max}</span></strong>
+              <span class="pillar-nums">
+                <strong class="pillar-score">${p.score}<span class="muted">/${p.max}</span></strong>
+                <span class="pillar-pct">${pct}%</span>
+              </span>
             </div>
-            <div class="bar-track pillar-track"><div class="bar-fill ${stClass}" style="width:${pct}%"></div></div>
+            <div class="bar-track pillar-track"><div class="bar-fill ${stClass} dyn-w" style="--pct:${pct}%"></div></div>
             <div class="pillar-detail" title="${esc(p.detail)}">${esc(p.detail)}</div>
           </div>
         `;
@@ -3699,7 +3995,7 @@ function updateLiveEvaluation(ch) {
             const badgeText = statusLabels[sc.status] || sc.status;
             const deltaVal = sc.actual !== null && Number.isFinite(sc.actual) ? Math.round((sc.actual - sc.ideal) * 10) / 10 : null;
             const deltaStr = deltaVal !== null && deltaVal !== 0
-              ? `<span class="target-delta ${deltaVal > 0 ? 'pos' : 'neg'}">${deltaVal > 0 ? '+' : ''}${deltaVal}${esc(sc.unit)}</span>`
+              ? `<span class="target-delta st-${esc(sc.status)}">${deltaVal > 0 ? '+' : ''}${deltaVal}${esc(sc.unit)}</span>`
               : '';
             return `
               <div class="target-compare-row">
@@ -3715,8 +4011,8 @@ function updateLiveEvaluation(ch) {
                   </span>
                 </div>
                 <div class="bar-track target-track">
-                  <div class="bar-fill status-${esc(sc.status)}" style="width:${Math.min(100, sc.pct)}%"></div>
-                  ${minMarkerPct ? `<span class="target-min-tick" style="left:${minMarkerPct}%" title="Minimum recommended: ${sc.min}${esc(sc.unit)}"></span>` : ''}
+                  <div class="bar-fill status-${esc(sc.status)} dyn-w" style="--pct:${Math.min(100, sc.pct)}%"></div>
+                  ${minMarkerPct ? `<span class="target-min-tick dyn-left" style="--left:${minMarkerPct}%" title="Minimum recommended: ${sc.min}${esc(sc.unit)}"></span>` : ''}
                 </div>
                 ${sc.note ? `<div class="target-compare-note">${esc(sc.note)}</div>` : ''}
               </div>
@@ -3729,7 +4025,7 @@ function updateLiveEvaluation(ch) {
     ${ev.suggestions.length ? `
       <div class="rank-section">
         <div class="rank-section-title">Areas to Improve</div>
-        <ul class="suggestion-list" style="margin-top:6px">
+        <ul class="suggestion-list u-mt-2">
           ${ev.suggestions.map((s) => `<li class="suggestion-item prio-${esc(s.priority)}">${esc(s.text)}</li>`).join('')}
         </ul>
       </div>
@@ -3753,7 +4049,7 @@ function updateLiveEvaluation(ch) {
       const uniqueNotes = [...new Set(keyNotes)];
       if (!uniqueNotes.length) return '';
       return `
-        <details class="note-details" style="margin-top:4px">
+        <details class="note-details u-mt-1">
           <summary>Guide Notes &amp; Considerations (${uniqueNotes.length})</summary>
           <div class="note-box">
             ${uniqueNotes.map((line) => `<p>• ${esc(line)}</p>`).join('')}
@@ -3797,9 +4093,10 @@ async function handleEnkaFetch(e) {
     });
     state.enkaResponse = res;
     state.userData.lastUid[game] = res.uid;
+    renderEnkaRecentImports();
 
     statusEl.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0">
+      <div class="u-enka-status-bar">
         <div>
           <strong>${esc(res.player.nickname)}</strong> (Lv. ${res.player.level}) ·
           ${res.characters.length} Showcase characters ·
@@ -3844,9 +4141,9 @@ async function handleEnkaFetch(e) {
       return `
         <div class="fav-row" style="--game-accent:${getGameAccent(game)}">
           <div class="char-identity">
-            ${match ? avatarHtml(match, 44) : `<div class="char-avatar" style="width:44px;height:44px"><span class="char-avatar-fb">${esc(initials(ec.name))}</span></div>`}
-            <div style="min-width:0">
-              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+            ${match ? avatarHtml(match, 44) : `<div class="char-avatar avatar-44"><span class="char-avatar-fb">${esc(initials(ec.name))}</span></div>`}
+            <div class="u-minw0">
+              <div class="u-row-sm">
                 <strong>${esc(ec.name)}</strong>
                 <span class="badge">Lv.${ec.level}</span>
                 <span class="badge">${gm.constellationLabel[0]}${ec.constellation}</span>
@@ -3862,9 +4159,9 @@ async function handleEnkaFetch(e) {
           <div class="fav-summary-stats">
             ${statsSummary || `<span class="muted">Partial stats: complete in editor or use OCR after importing.</span>`}
           </div>
-          <div style="display:flex;align-items:center;gap:10px">
+          <div class="u-row-wrap">
             ${previewEval
-              ? `<span class="rank-chip" style="color:${previewEval.rank.color}">${previewEval.rank.grade} · ${previewEval.score}</span>`
+              ? `<span class="rank-chip grade-color" style="--grade-c:${gradeColor(previewEval.rank.grade)}">${previewEval.rank.grade} · ${previewEval.score}</span>`
               : `<span class="badge">Not in catalog</span>`
             }
             <button class="btn btn-primary btn-sm" data-import-enka="${idx}" ${!match ? 'disabled title="Sync catalog from GitHub first"' : ''}>
@@ -3909,15 +4206,36 @@ function renderSystemStats() {
   const hsrCnt = state.characters.filter((c) => c.game === 'hsr').length;
   const zzzCnt = state.characters.filter((c) => c.game === 'zzz').length;
   const giCnt = state.characters.filter((c) => c.game === 'genshin').length;
-  const updated = state.syncMeta.updatedAt
-    ? new Date(state.syncMeta.updatedAt).toLocaleString('en-US')
-    : 'Never (built-in catalog only)';
+  const updatedDate = state.syncMeta.updatedAt
+    ? new Date(state.syncMeta.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'Never';
+  const updatedTime = state.syncMeta.updatedAt
+    ? new Date(state.syncMeta.updatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    : 'Built-in catalog only';
+  const cacheStr = formatBytes(Number(s.cacheSizeKB || 0) * 1024);
+  const ramStr = formatBytes(Number(s.memoryMB || 0) * 1024 * 1024);
 
   $('#systemStats').innerHTML = `
-    <div class="stat-pill">Total: <strong>${state.characters.length} Units</strong> (HSR ${hsrCnt} · ZZZ ${zzzCnt} · GI ${giCnt})</div>
-    <div class="stat-pill">Server RAM: <strong>${s.memoryMB} MB</strong></div>
-    <div class="stat-pill">Disk Cache: <strong>${s.cacheSizeKB} KB</strong> (${s.cacheFiles} files)</div>
-    <div class="stat-pill">Last GitHub Sync: <strong>${esc(updated)}</strong></div>
+    <div class="sys-stat-tile">
+      <span class="sys-stat-label">Catalog Units</span>
+      <span class="sys-stat-value">${state.characters.length}</span>
+      <span class="sys-stat-sub">HSR ${hsrCnt} · ZZZ ${zzzCnt} · GI ${giCnt}</span>
+    </div>
+    <div class="sys-stat-tile">
+      <span class="sys-stat-label">Server Memory</span>
+      <span class="sys-stat-value">${esc(ramStr)}</span>
+      <span class="sys-stat-sub">Active local Node process</span>
+    </div>
+    <div class="sys-stat-tile">
+      <span class="sys-stat-label">Disk Cache</span>
+      <span class="sys-stat-value">${esc(cacheStr)}</span>
+      <span class="sys-stat-sub">${Number(s.cacheFiles || 0).toLocaleString('en-US')} cached files</span>
+    </div>
+    <div class="sys-stat-tile">
+      <span class="sys-stat-label">Last GitHub Sync</span>
+      <span class="sys-stat-value">${esc(updatedDate)}</span>
+      <span class="sys-stat-sub">${esc(updatedTime)}</span>
+    </div>
   `;
 }
 
@@ -4374,7 +4692,7 @@ function initEvents() {
       const res = await api('/api/sync', { method: 'POST' });
       await bootstrap();
       out.innerHTML = `
-        <div class="info-callout" style="margin-bottom:0">
+        <div class="info-callout u-mb0">
           <strong>Sync complete!</strong> Total catalog: ${res.totalCharacters} characters.<br/>
           ${res.sources.map((s) => `• ${esc(s.name)}: ${s.status === 'ok' ? `${s.count} loaded` : `error (${esc(s.error)})`}`).join('<br/>')}
         </div>
@@ -4579,7 +4897,7 @@ function renderUpdateBanner(silent = false) {
 
   if (u.state === 'available') {
     banner.classList.add('state-available');
-    const sizeStr = u.assetSize ? ` · ${formatBytesMB(u.assetSize)}` : '';
+    const sizeStr = u.assetSize ? ` · ${formatBytes(u.assetSize)}` : '';
     const notesToggle = u.releaseNotes
       ? `<details class="update-notes-inline"><summary>What's new</summary><pre>${esc(u.releaseNotes.slice(0, 1200))}</pre></details>`
       : '';
@@ -4588,8 +4906,8 @@ function renderUpdateBanner(silent = false) {
         <div class="update-banner-copy">
           <span class="update-dot dot-avail"></span>
           <div>
-            <strong>Update Available: v${esc(u.latestVersion)}</strong>
-            <span class="muted"> · Installed v${esc(u.currentVersion)}${esc(sizeStr)} — optional, download in background while using the app.</span>
+            <strong>Update Available: ${esc(formatAppVersion(u.latestVersion))}</strong>
+            <span class="muted"> · Installed ${esc(formatAppVersion(u.currentVersion))}${esc(sizeStr)} — optional, download in background while using the app.</span>
           </div>
         </div>
         <div class="update-banner-actions">
@@ -4606,25 +4924,21 @@ function renderUpdateBanner(silent = false) {
 
   if (u.state === 'downloading') {
     banner.classList.add('state-downloading');
-    const speedStr = u.speedKBps > 0
-      ? u.speedKBps >= 1024
-        ? `${(u.speedKBps / 1024).toFixed(1)} MB/s`
-        : `${u.speedKBps} KB/s`
-      : '';
+    const speedStr = u.speedKBps > 0 ? `${formatBytes(u.speedKBps * 1024)}/s` : '';
     const sizeProg = u.assetSize
-      ? `${formatBytesMB(u.downloadedBytes)} / ${formatBytesMB(u.assetSize)}`
-      : formatBytesMB(u.downloadedBytes);
+      ? `${formatBytes(u.downloadedBytes)} / ${formatBytes(u.assetSize)}`
+      : formatBytes(u.downloadedBytes);
     banner.innerHTML = `
       <div class="update-banner-main">
-        <div class="update-banner-copy" style="flex:1;min-width:0">
+        <div class="update-banner-copy u-grow">
           <span class="update-dot dot-dl"></span>
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <strong>Downloading HoYo Build Hub v${esc(u.latestVersion)} in background…</strong>
-              <span class="muted" style="font-size:0.78rem">${u.progressPct}% · ${esc(sizeProg)}${speedStr ? ` · ${esc(speedStr)}` : ''}</span>
+          <div class="u-grow">
+            <div class="u-row-between">
+              <strong>Downloading HoYo Build Hub ${esc(formatAppVersion(u.latestVersion))} in background…</strong>
+              <span class="muted u-text-xs">${u.progressPct}% · ${esc(sizeProg)}${speedStr ? ` · ${esc(speedStr)}` : ''}</span>
             </div>
             <div class="update-progress-track">
-              <div class="update-progress-fill" style="width:${Math.max(2, u.progressPct)}%"></div>
+              <div class="update-progress-fill dyn-w" style="--pct:${Math.max(2, u.progressPct)}%"></div>
             </div>
           </div>
         </div>
@@ -4643,8 +4957,8 @@ function renderUpdateBanner(silent = false) {
         <div class="update-banner-copy">
           <span class="update-dot dot-ready"></span>
           <div>
-            <strong>Update v${esc(u.latestVersion)} Ready to Install!</strong>
-            <span class="muted"> · Download verified (${esc(formatBytesMB(u.downloadedBytes))}). Install whenever you're ready.</span>
+            <strong>Update ${esc(formatAppVersion(u.latestVersion))} Ready to Install!</strong>
+            <span class="muted"> · Download verified (${esc(formatBytes(u.downloadedBytes))}). Install whenever you're ready.</span>
           </div>
         </div>
         <div class="update-banner-actions">
@@ -4690,45 +5004,47 @@ function renderAppUpdatePanel() {
   const box = $('#appUpdatePanel');
   if (!box) return;
   const u = state.update;
+  const curVerLabel = formatAppVersion(u.currentVersion);
+  const latestVerLabel = formatAppVersion(u.latestVersion);
 
-  let statusHtml = `<span class="badge">v${esc(u.currentVersion)}</span>`;
+  let statusHtml = `<span class="badge">${esc(curVerLabel)}</span>`;
   let actionHtml = `<button type="button" class="btn btn-secondary btn-sm" data-update-action="check">Check for App Updates</button>`;
 
   if (u.state === 'checking') {
     statusHtml = `<span class="badge">Checking GitHub Releases…</span>`;
     actionHtml = `<button type="button" class="btn btn-secondary btn-sm" disabled>Checking…</button>`;
   } else if (u.state === 'up-to-date') {
-    statusHtml = `<span class="badge badge-curated">Up to date (v${esc(u.currentVersion)})</span>`;
+    statusHtml = `<span class="badge badge-curated">Up to date (${esc(curVerLabel)})</span>`;
   } else if (u.state === 'available') {
-    statusHtml = `<span class="badge badge-tier">v${esc(u.latestVersion)} Available</span>`;
+    statusHtml = `<span class="badge badge-tier">${esc(latestVerLabel)} Available</span>`;
     actionHtml = `
-      <button type="button" class="btn btn-primary btn-sm" data-update-action="download">Download v${esc(u.latestVersion)}</button>
+      <button type="button" class="btn btn-primary btn-sm" data-update-action="download">Download ${esc(latestVerLabel)}</button>
       <button type="button" class="btn btn-secondary btn-sm" data-update-action="check">Re-check</button>
     `;
   } else if (u.state === 'downloading') {
     statusHtml = `<span class="badge badge-genshin">Downloading ${u.progressPct}%</span>`;
     actionHtml = `<button type="button" class="btn btn-secondary btn-sm" data-update-action="cancel">Cancel Download</button>`;
   } else if (u.state === 'ready') {
-    statusHtml = `<span class="badge badge-zzz">v${esc(u.latestVersion)} Ready</span>`;
+    statusHtml = `<span class="badge badge-zzz">${esc(latestVerLabel)} Ready</span>`;
     actionHtml = `<button type="button" class="btn btn-primary btn-sm" data-update-action="confirm-install">Install &amp; Restart</button>`;
   } else if (u.state === 'error') {
-    statusHtml = `<span class="badge" style="color:#fda4af;border-color:rgba(244,63,94,0.45)">Error</span>`;
+    statusHtml = `<span class="badge badge-danger">Error</span>`;
   }
 
   box.innerHTML = `
     <div class="app-update-head">
       <div>
         <div class="app-update-title">Application Updates</div>
-        <div class="muted" style="font-size:0.78rem">
-          Installed <strong>v${esc(u.currentVersion)}</strong> · ${esc(getPlatformModeLabel(u.platformMode))}
+        <div class="muted u-text-xs">
+          Installed <strong>${esc(curVerLabel)}</strong> · ${esc(getPlatformModeLabel(u.platformMode))}
           ${u.checkedAt ? ` · Last check: ${esc(new Date(u.checkedAt).toLocaleTimeString())}` : ''}
         </div>
       </div>
       ${statusHtml}
     </div>
-    ${u.state === 'error' && u.error ? `<div class="muted" style="font-size:0.78rem;color:#fda4af">${esc(u.error)}</div>` : ''}
-    ${u.downloadedPath && u.platformMode === 'linux-local' ? `<div class="muted" style="font-size:0.76rem">Downloaded file: <code>${esc(u.downloadedPath)}</code></div>` : ''}
-    <div class="btn-row" style="margin-top:8px">
+    ${u.state === 'error' && u.error ? `<div class="muted u-text-xs u-text-danger">${esc(u.error)}</div>` : ''}
+    ${u.downloadedPath && u.platformMode === 'linux-local' ? `<div class="muted u-text-xs">Downloaded file: <code>${esc(u.downloadedPath)}</code></div>` : ''}
+    <div class="btn-row u-mt-2">
       ${actionHtml}
       <a class="btn btn-secondary btn-sm" href="${esc(u.releaseUrl)}" target="_blank" rel="noopener">GitHub Releases ↗</a>
     </div>
@@ -4753,11 +5069,11 @@ function openUpdateConfirmDialog() {
       <h3 id="updateConfirmTitle">Install HoYo Build Hub v${esc(u.latestVersion)}?</h3>
       <button type="button" class="btn btn-secondary btn-sm" data-update-action="close-confirm">✕</button>
     </div>
-    <p class="muted" style="margin:0;line-height:1.5;font-size:0.88rem">${platformDesc}</p>
+    <p class="muted u-body-copy">${platformDesc}</p>
     <div class="confirm-meta">
       <span>Current: <strong>v${esc(u.currentVersion)}</strong></span>
       <span>→</span>
-      <span>New: <strong style="color:#86efac">v${esc(u.latestVersion)}</strong></span>
+      <span>New: <strong class="u-text-success">v${esc(u.latestVersion)}</strong></span>
       ${u.downloadedBytes ? `<span class="muted">(${esc(formatBytesMB(u.downloadedBytes))})</span>` : ''}
     </div>
     ${u.releaseNotes ? `<details class="note-details"><summary>View Release Notes</summary><div class="note-box"><pre class="confirm-notes-pre">${esc(u.releaseNotes.slice(0, 1800))}</pre></div></details>` : ''}

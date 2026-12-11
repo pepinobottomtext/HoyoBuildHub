@@ -4,36 +4,82 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261210r4" />
+  <link rel="stylesheet" href="/styles.css?v=20261211r11" />
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar" role="banner">
-      <button type="button" class="brand" id="brandHomeBtn" title="Back to Game Selector" aria-label="HoYo Build Hub Home">
-        <div class="brand-logo" aria-hidden="true">✦</div>
-        <div class="brand-copy">
-          <div class="brand-title-row">
-            <h1>HoYo Build Hub</h1>
-            <span class="active-game-chip hidden" id="activeGameChip"></span>
+    <aside class="sidebar" role="banner" aria-label="Main Sidebar">
+      <div class="sidebar-top">
+        <button type="button" class="brand" id="brandHomeBtn" title="Back to Command Center" aria-label="HoYo Build Hub Home">
+          <div class="brand-logo" aria-hidden="true">✦</div>
+          <div class="brand-copy">
+            <div class="brand-title-row">
+              <h1>HoYo Build Hub</h1>
+            </div>
+            <p class="brand-sub">Build &amp; Rank Companion</p>
           </div>
-          <p class="brand-sub">Honkai: Star Rail · Zenless Zone Zero · Genshin Impact</p>
-        </div>
-      </button>
-
-      <nav class="nav-tabs" id="mainNav" aria-label="Main navigation">
-        <button type="button" class="nav-btn active" data-view="home">Games</button>
-        <button type="button" class="nav-btn" data-view="favorites">
-          Favorites &amp; Ranking <span class="pill-count" id="favCountBadge">0</span>
         </button>
-        <button type="button" class="nav-btn" data-view="enka">UID Import (Enka)</button>
-        <button type="button" class="nav-btn" data-view="manage">Sync &amp; Manage</button>
-      </nav>
-    </header>
+        <span class="active-game-chip hidden" id="activeGameChip"></span>
+      </div>
 
-    <!-- NON-BLOCKING IN-APP UPDATE BANNER -->
-    <div id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"></div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Navigation</div>
+        <nav class="nav-tabs" id="mainNav" aria-label="Main navigation">
+          <button type="button" class="nav-btn active" data-view="home">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span class="nav-btn-label">Command Center</span>
+          </button>
+          <button type="button" class="nav-btn" data-view="favorites">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span class="nav-btn-label">Favorites &amp; Ranking</span>
+            <span class="pill-count" id="favCountBadge">0</span>
+          </button>
+          <button type="button" class="nav-btn" data-view="enka">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="nav-btn-label">UID Import</span>
+          </button>
+          <button type="button" class="nav-btn" data-view="manage">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span class="nav-btn-label">Sync &amp; Manage</span>
+          </button>
+        </nav>
+      </div>
 
-    <main class="main-content">
+      <div class="sidebar-section sidebar-games-section">
+        <div class="sidebar-section-label">Games</div>
+        <div class="sidebar-games-list" aria-label="Game rosters">
+          <button type="button" class="sidebar-game-btn sidebar-game-hsr" data-open-game="hsr" data-sidebar-game="hsr">
+            <span class="sidebar-game-dot" aria-hidden="true"></span>
+            <span class="sidebar-game-name">Honkai: Star Rail</span>
+            <span class="sidebar-game-tag">HSR</span>
+          </button>
+          <button type="button" class="sidebar-game-btn sidebar-game-zzz" data-open-game="zzz" data-sidebar-game="zzz">
+            <span class="sidebar-game-dot" aria-hidden="true"></span>
+            <span class="sidebar-game-name">Zenless Zone Zero</span>
+            <span class="sidebar-game-tag">ZZZ</span>
+          </button>
+          <button type="button" class="sidebar-game-btn sidebar-game-genshin" data-open-game="genshin" data-sidebar-game="genshin">
+            <span class="sidebar-game-dot" aria-hidden="true"></span>
+            <span class="sidebar-game-name">Genshin Impact</span>
+            <span class="sidebar-game-tag">GI</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-hint-row">
+          <span class="sidebar-kbd">/</span>
+          <span>Quick search on Home</span>
+        </div>
+        <div class="sidebar-meta-line">Rating Engine · B → SSS+</div>
+      </div>
+    </aside>
+
+    <div class="app-workspace">
+      <!-- NON-BLOCKING IN-APP UPDATE BANNER -->
+      <div id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"></div>
+
+      <main class="main-content">
       <!-- VIEW 1: GAME SELECTOR HOME -->
       <section id="view-home" class="view active">
         <div class="home-hero">
@@ -47,16 +93,27 @@
           </div>
           <div class="home-search-col">
             <div class="home-search-wrap">
-              <span class="search-icon" aria-hidden="true">⌕</span>
+              <span class="search-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </span>
               <input type="text" id="homeGlobalSearch" autocomplete="off" placeholder="Jump to any character across HSR, ZZZ &amp; Genshin..." aria-label="Quick search any character" />
               <span class="search-kbd-hint" id="homeSearchKbd" aria-hidden="true">/</span>
               <button type="button" class="search-clear-btn hidden" id="homeSearchClearBtn" title="Clear search" aria-label="Clear search">✕</button>
               <div class="home-search-results hidden" id="homeSearchResults"></div>
             </div>
             <div class="home-hero-quick-links">
-              <button type="button" class="hero-quick-pill" data-go-view="enka">↓ Enka UID Import</button>
-              <button type="button" class="hero-quick-pill" data-go-view="favorites">★ Favorites &amp; Ranking</button>
-              <button type="button" class="hero-quick-pill" data-go-view="manage">↻ Sync &amp; Backup</button>
+              <button type="button" class="hero-quick-pill" data-go-view="enka">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Enka UID Import</span>
+              </button>
+              <button type="button" class="hero-quick-pill" data-go-view="favorites">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span>Favorites &amp; Ranking</span>
+              </button>
+              <button type="button" class="hero-quick-pill" data-go-view="manage">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                <span>Sync &amp; Backup</span>
+              </button>
             </div>
           </div>
         </div>
@@ -137,36 +194,40 @@
 
       <!-- VIEW 4: ENKA UID IMPORT -->
       <section id="view-enka" class="view">
-        <div class="panel enka-panel">
-          <div class="panel-header">
-            <div>
-              <h2>Automatic UID Import (Enka.Network)</h2>
-              <p class="muted">
-                Select a game and enter your public UID to pull your in-game Showcase characters and rate them immediately from <strong>B to SSS+</strong>.
-              </p>
+        <div class="enka-stack">
+          <div class="panel enka-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Automatic UID Import (Enka.Network)</h2>
+                <p class="muted">
+                  Select a game and enter your public UID to pull your in-game Showcase characters and rate them immediately from <strong>B to SSS+</strong>.
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div class="game-filters" id="enkaGamePicker" style="margin: 14px 0 6px;">
-            <button type="button" class="game-pill game-genshin active" data-enka-game="genshin">Genshin Impact</button>
-            <button type="button" class="game-pill game-hsr" data-enka-game="hsr">Honkai: Star Rail</button>
-            <button type="button" class="game-pill game-zzz" data-enka-game="zzz">Zenless Zone Zero</button>
-          </div>
-
-          <form id="enkaForm" class="enka-form">
-            <div class="form-group grow">
-              <label for="enkaUid">Player UID</label>
-              <input type="text" id="enkaUid" placeholder="e.g. 700123456" inputmode="numeric" required />
+            <div class="game-filters enka-game-picker" id="enkaGamePicker">
+              <button type="button" class="game-pill game-genshin active" data-enka-game="genshin">Genshin Impact</button>
+              <button type="button" class="game-pill game-hsr" data-enka-game="hsr">Honkai: Star Rail</button>
+              <button type="button" class="game-pill game-zzz" data-enka-game="zzz">Zenless Zone Zero</button>
             </div>
-            <button type="submit" class="btn btn-primary" id="enkaSubmitBtn">Load Showcase</button>
-          </form>
 
-          <div class="info-callout">
-            <strong>Note:</strong> Make sure your in-game Character Showcase is set to <em>Public</em>. Responses are cached locally respecting Enka.Network's <code>ttl</code>.
+            <form id="enkaForm" class="enka-form">
+              <div class="form-group grow">
+                <label for="enkaUid">Player UID</label>
+                <input type="text" id="enkaUid" placeholder="e.g. 700123456" inputmode="numeric" required />
+              </div>
+              <button type="submit" class="btn btn-primary" id="enkaSubmitBtn">Load Showcase</button>
+            </form>
+
+            <div class="info-callout">
+              <strong>Note:</strong> Make sure your in-game Character Showcase is set to <em>Public</em>. Responses are cached locally respecting Enka.Network's <code>ttl</code>.
+            </div>
+
+            <div id="enkaStatus"></div>
+            <div id="enkaResults" class="enka-results"></div>
           </div>
 
-          <div id="enkaStatus"></div>
-          <div id="enkaResults" class="enka-results"></div>
+          <div class="panel enka-recent-panel" id="enkaRecentPanel"></div>
         </div>
       </section>
 
@@ -176,7 +237,7 @@
           <div class="panel">
             <h2>Open-Source Dataset Sync</h2>
             <p class="muted">
-              Fetch the latest characters for Genshin Impact, Honkai: Star Rail, and Zenless Zone Zero from open-source GitHub repositories (<code>EnkaNetwork/API-docs</code> & <code>Mar-7th/StarRailRes</code>) without overwriting your saved builds or custom guides.
+              Fetch the latest characters for Genshin Impact, Honkai: Star Rail, and Zenless Zone Zero from open-source GitHub repositories (<code>EnkaNetwork/API-docs</code> &amp; <code>Mar-7th/StarRailRes</code>) without overwriting your saved builds or custom guides.
             </p>
             <div id="systemStats" class="stats-strip"></div>
             <div class="btn-row">
@@ -188,75 +249,96 @@
               </label>
             </div>
             <div id="syncOutput" class="sync-output"></div>
-
-            <div class="app-update-box" id="appUpdatePanel"></div>
           </div>
 
-          <div class="panel">
-            <h2>Add or Customize a Guide</h2>
-            <p class="muted">
-              Add a new character or customize recommended weapons, sets, and stat targets in your local database.
-            </p>
-            <form id="customGuideForm" class="stack-form">
-              <div class="grid-2">
-                <div class="form-group">
-                  <label>Game</label>
-                  <div class="seg-group" id="customGameSeg">
-                    <button type="button" class="seg-btn active" data-val="hsr">HSR</button>
-                    <button type="button" class="seg-btn" data-val="zzz">ZZZ</button>
-                    <button type="button" class="seg-btn" data-val="genshin">Genshin</button>
+          <div class="panel manage-guide-panel">
+            <div class="manage-guide-head">
+              <div>
+                <h2>Add or Customize a Guide</h2>
+                <p class="muted">
+                  Add a new character or customize recommended weapons, sets, and stat targets in your local database.
+                </p>
+              </div>
+            </div>
+            <form id="customGuideForm" class="stack-form custom-guide-form">
+              <div class="custom-guide-columns">
+                <div class="custom-guide-col">
+                  <div class="custom-guide-col-title">Character Identity</div>
+                  <div class="custom-guide-seg-row">
+                    <div class="form-group">
+                      <label>Game</label>
+                      <div class="seg-group" id="customGameSeg">
+                        <button type="button" class="seg-btn active" data-val="hsr">HSR</button>
+                        <button type="button" class="seg-btn" data-val="zzz">ZZZ</button>
+                        <button type="button" class="seg-btn" data-val="genshin">Genshin</button>
+                      </div>
+                      <input type="hidden" name="game" id="customGameInput" value="hsr" />
+                    </div>
+                    <div class="form-group">
+                      <label>Rarity</label>
+                      <div class="seg-group" id="customRaritySeg">
+                        <button type="button" class="seg-btn active" data-val="5">5★ / S-Rank</button>
+                        <button type="button" class="seg-btn" data-val="4">4★ / A-Rank</button>
+                      </div>
+                      <input type="hidden" name="rarity" id="customRarityInput" value="5" />
+                    </div>
                   </div>
-                  <input type="hidden" name="game" id="customGameInput" value="hsr" />
-                </div>
-                <div class="form-group">
-                  <label>Rarity</label>
-                  <div class="seg-group" id="customRaritySeg">
-                    <button type="button" class="seg-btn active" data-val="5">5★ / S-Rank</button>
-                    <button type="button" class="seg-btn" data-val="4">4★ / A-Rank</button>
+                  <div class="grid-2">
+                    <div class="form-group">
+                      <label>Character Name</label>
+                      <input type="text" name="name" placeholder="e.g. Phainon / Yixuan / Skirk" required />
+                    </div>
+                    <div class="form-group">
+                      <label>Element / Attribute</label>
+                      <input type="text" name="element" placeholder="e.g. Quantum / Ice / Pyro" required />
+                    </div>
                   </div>
-                  <input type="hidden" name="rarity" id="customRarityInput" value="5" />
+                  <div class="grid-2">
+                    <div class="form-group">
+                      <label>Role</label>
+                      <input type="text" name="role" placeholder="e.g. Destruction · Hypercarry" />
+                    </div>
+                    <div class="form-group">
+                      <label>Meta Tier</label>
+                      <input type="text" name="metaTier" placeholder="e.g. T0, T0.5, T1" value="T0.5" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="custom-guide-col">
+                  <div class="custom-guide-col-title">Recommended Loadout &amp; Team</div>
+                  <div class="grid-2">
+                    <div class="form-group">
+                      <label>Weapons / LC / W-Engines (one per line, BiS first)</label>
+                      <textarea name="weapons" rows="4" placeholder="Signature 5★&#10;Great Alternative&#10;F2P Option"></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label>Recommended Sets (one per line)</label>
+                      <textarea name="sets" rows="4" placeholder="BiS Set (4pc)&#10;Alternative Set (4pc)"></textarea>
+                    </div>
+                  </div>
+                  <div class="grid-2">
+                    <div class="form-group">
+                      <label>Secondary Set / Planar / 2pc (optional)</label>
+                      <input type="text" name="secondarySet" placeholder="e.g. Inert Salsotto (2pc)" />
+                    </div>
+                    <div class="form-group">
+                      <label>Recommended Team (comma-separated names)</label>
+                      <input type="text" name="teamMembers" placeholder="e.g. DPS, Sub-DPS, Support, Sustain" />
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div class="grid-3">
-                <div class="form-group">
-                  <label>Character Name</label>
-                  <input type="text" name="name" placeholder="e.g. Phainon / Yixuan / Skirk" required />
-                </div>
-                <div class="form-group">
-                  <label>Element / Attribute</label>
-                  <input type="text" name="element" placeholder="e.g. Quantum / Ice / Pyro" required />
-                </div>
-                <div class="form-group">
-                  <label>Meta Tier</label>
-                  <input type="text" name="metaTier" placeholder="e.g. T0, T0.5, T1" value="T0.5" />
-                </div>
+
+              <div class="custom-guide-footer">
+                <span class="muted">Custom guides are stored locally and preserved across GitHub catalog syncs.</span>
+                <button type="submit" class="btn btn-primary">Save Guide to Catalog</button>
               </div>
-              <div class="form-group">
-                <label>Role</label>
-                <input type="text" name="role" placeholder="e.g. Destruction · Hypercarry" />
-              </div>
-              <div class="grid-2">
-                <div class="form-group">
-                  <label>Weapons / LC / W-Engines (one per line, BiS first)</label>
-                  <textarea name="weapons" rows="3" placeholder="Signature 5★&#10;Great Alternative&#10;F2P Option"></textarea>
-                </div>
-                <div class="form-group">
-                  <label>Recommended Sets (one per line)</label>
-                  <textarea name="sets" rows="3" placeholder="BiS Set (4pc)&#10;Alternative Set (4pc)"></textarea>
-                </div>
-              </div>
-              <div class="grid-2">
-                <div class="form-group">
-                  <label>Secondary Set / Planar / 2pc (optional)</label>
-                  <input type="text" name="secondarySet" placeholder="e.g. Inert Salsotto (2pc)" />
-                </div>
-                <div class="form-group">
-                  <label>Recommended Team (comma-separated names)</label>
-                  <input type="text" name="teamMembers" placeholder="e.g. DPS, Sub-DPS, Support, Sustain" />
-                </div>
-              </div>
-              <button type="submit" class="btn btn-primary">Save Guide to Catalog</button>
             </form>
+          </div>
+
+          <div class="panel manage-update-panel">
+            <div class="app-update-box" id="appUpdatePanel"></div>
           </div>
         </div>
       </section>
@@ -274,7 +356,8 @@
           <div class="char-page-body" id="modalBody"></div>
         </div>
       </section>
-    </main>
+      </main>
+    </div>
   </div>
 
   <!-- MANUAL UPDATE INSTALL CONFIRMATION DIALOG -->
@@ -284,6 +367,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/app.js?v=20261210r4"></script>
+  <script type="module" src="/app.js?v=20261211r11"></script>
 </body>
 </html>
