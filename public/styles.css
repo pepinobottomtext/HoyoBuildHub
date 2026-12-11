@@ -2416,9 +2416,16 @@ input:focus, select:focus, textarea:focus {
 
 .kpi-value {
   font-size: var(--fs-xl);
+  line-height: 1.2;
   font-weight: 800;
   margin-top: 4px;
   letter-spacing: -0.02em;
+}
+
+.kpi-value-empty {
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+  color: var(--muted);
 }
 
 .fav-list {
@@ -2464,6 +2471,12 @@ input:focus, select:focus, textarea:focus {
 
 .fav-gear-sep {
   opacity: 0.45;
+}
+
+.fav-unrated-note {
+  margin-top: 3px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
 }
 
 .fav-summary-stats {

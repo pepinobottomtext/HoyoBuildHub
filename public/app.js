@@ -1446,15 +1446,17 @@ function renderFavorites() {
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Account Average</div>
-      <div class="kpi-value grade-color" style="--grade-c:${avgRank ? gradeColor(avgRank.grade) : 'var(--muted)'}">
-        ${avgRank ? `${avgRank.grade} (${avgScore})` : '—'}
-      </div>
+      ${avgRank
+        ? `<div class="kpi-value grade-color" style="--grade-c:${gradeColor(avgRank.grade)}">${avgRank.grade} (${avgScore})</div>`
+        : `<div class="kpi-value kpi-value-empty">—</div>`
+      }
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Highest Ranked</div>
-      <div class="kpi-value kpi-value-sm">
-        ${topBuilt ? `${esc(topBuilt.ch.name)} <span class="grade-color" style="--grade-c:${gradeColor(topBuilt.evalRes.rank.grade)}">(${topBuilt.evalRes.rank.grade})</span>` : '—'}
-      </div>
+      ${topBuilt
+        ? `<div class="kpi-value kpi-value-sm">${esc(topBuilt.ch.name)} <span class="grade-color" style="--grade-c:${gradeColor(topBuilt.evalRes.rank.grade)}">(${topBuilt.evalRes.rank.grade})</span></div>`
+        : `<div class="kpi-value kpi-value-empty">—</div>`
+      }
     </div>
   `;
 
@@ -1532,10 +1534,10 @@ function renderFavorites() {
             <span class="u-ml-1 u-text-xs">/${sc.ideal}${esc(sc.unit)}</span>
           </div>
         `).join('')
-      : `<div class="muted u-m0">No build entered yet — click "Set Up Build" to rate it from B to SSS+.</div>`;
+      : '';
 
     return `
-      <div class="fav-row" style="--game-accent:${getGameAccent(ch.game)}">
+      <div class="fav-row ${evalRes ? '' : 'is-unrated'}" style="--game-accent:${getGameAccent(ch.game)}">
         <div class="char-identity">
           ${avatarHtml(ch, 46)}
           <div class="u-minw0">
@@ -1550,6 +1552,7 @@ function renderFavorites() {
                 : `<span>${esc(ch.role || '')}</span>`
               }
             </div>
+            ${!evalRes ? `<div class="fav-unrated-note">No build yet</div>` : ''}
           </div>
         </div>
 
