@@ -3286,8 +3286,8 @@ input[data-stat]::-webkit-outer-spin-button {
 
 .char-hero-rank-card.is-empty {
   border-style: dashed;
-  border-color: var(--theme-accent-border);
-  background: rgba(8, 11, 18, 0.72);
+  border-color: var(--border-strong);
+  background: var(--bg-inset);
 }
 
 .char-hero-rank-left {
@@ -4659,6 +4659,61 @@ input[data-stat]::-webkit-outer-spin-button {
   border-radius: var(--radius-xl);
   background: radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--rank-accent, var(--primary)) 20%, transparent), var(--bg-inset) 68%);
   border: 1px solid color-mix(in srgb, var(--rank-accent, var(--primary)) 34%, rgba(148, 163, 184, 0.2));
+}
+
+.rank-hero-modern.is-unrated {
+  background: var(--bg-inset);
+  border-color: var(--border);
+}
+
+.rank-ring-bg.is-unrated {
+  stroke: var(--border-strong);
+}
+
+.rank-ring-grade.is-unrated {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.rank-ring-sub.is-unrated {
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+}
+
+.rank-verdict.is-unrated {
+  color: var(--text-secondary);
+}
+
+.rank-unrated-hint {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.rank-scale-bar.is-unrated .rank-scale-step {
+  color: var(--muted);
+  opacity: 0.72;
+}
+
+.pillar-card.is-unrated {
+  border-color: var(--border);
+  opacity: 0.84;
+}
+
+.pillar-card.is-unrated .pillar-name {
+  color: var(--text-secondary);
+}
+
+.bar-fill.status-neutral {
+  background: var(--border-strong);
+}
+
+.badge-unrated {
+  background: var(--surface-pill);
+  border-color: var(--border);
+  color: var(--muted);
+  font-weight: 600;
 }
 
 .rank-ring-wrap {

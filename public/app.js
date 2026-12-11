@@ -222,8 +222,34 @@ async function api(url, options = {}) {
 }
 
 const _evalCache = new WeakMap();
+function hasBuildData(build) {
+  if (!build || typeof build !== 'object') return false;
+  if (String(build.weapon || '').trim()) return true;
+  if (String(build.primarySet || '').trim()) return true;
+  if (String(build.secondarySet || '').trim()) return true;
+  if (build.mainStats && typeof build.mainStats === 'object') {
+    for (const v of Object.values(build.mainStats)) {
+      if (String(v || '').trim()) return true;
+    }
+  }
+  if (build.stats && typeof build.stats === 'object') {
+    for (const v of Object.values(build.stats)) {
+      if (v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(Number(String(v).replace(',', '.')))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function getShortSetLabel(game) {
+  if (game === 'hsr') return 'Relic Set';
+  if (game === 'zzz') return 'Drive Disc Set';
+  return 'Artifact Set';
+}
+
 function getCachedEval(ch, build) {
-  if (!ch || !build) return null;
+  if (!ch || !hasBuildData(build)) return null;
   let byChar = _evalCache.get(build);
   if (!byChar) {
     byChar = new Map();
@@ -655,8 +681,9 @@ function clearRecentChars() {
 function renderHome() {
   state._homeDirty = false;
   const ratedEntries = state.characters
-    .filter((c) => Boolean(state.userData.builds[c.id]))
+    .filter((c) => hasBuildData(state.userData.builds[c.id]))
     .map((ch) => ({ ch, build: state.userData.builds[ch.id], evalRes: getCachedEval(ch, state.userData.builds[ch.id]) }))
+    .filter((e) => Boolean(e.evalRes))
     .sort((a, b) => b.evalRes.score - a.evalRes.score);
 
   const totalChars = state.characters.length;
@@ -683,7 +710,7 @@ function renderHome() {
     const chars = state.characters.filter((c) => c.game === info.id);
     const curatedCount = chars.filter((c) => c.hasGuide).length;
     const favChars = chars.filter((c) => state.userData.favorites.includes(c.id));
-    const builtChars = chars.filter((c) => Boolean(state.userData.builds[c.id]));
+    const builtChars = chars.filter((c) => hasBuildData(state.userData.builds[c.id]));
     const gameRated = ratedEntries.filter((e) => e.ch.game === info.id);
     const gameAvgScore = gameRated.length
       ? Math.round((gameRated.reduce((s, e) => s + e.evalRes.score, 0) / gameRated.length) * 10) / 10
@@ -782,8 +809,9 @@ function renderHomeGamePillsHtml(attrName, activeGame, counts) {
 
 function renderHomeLower(precomputedRated = null) {
   const ratedEntries = precomputedRated || state.characters
-    .filter((c) => Boolean(state.userData.builds[c.id]))
+    .filter((c) => hasBuildData(state.userData.builds[c.id]))
     .map((ch) => ({ ch, build: state.userData.builds[ch.id], evalRes: getCachedEval(ch, state.userData.builds[ch.id]) }))
+    .filter((e) => Boolean(e.evalRes))
     .sort((a, b) => b.evalRes.score - a.evalRes.score);
 
   const totalChars = state.characters.length;
@@ -1106,7 +1134,7 @@ function renderHomeSearchResults(query) {
   box.innerHTML = matches.map((ch) => {
     const gm = GAME_META[ch.game];
     const ub = state.userData.builds[ch.id];
-    const ev = ub ? evaluateBuild(ch, ub) : null;
+    const ev = hasBuildData(ub) ? getCachedEval(ch, ub) : null;
     return `
       <button type="button" class="home-search-item" data-jump-char="${esc(ch.id)}">
         ${avatarHtml(ch, 34)}
@@ -1157,7 +1185,7 @@ function renderCatalog() {
   $('#catalogSearchClearBtn')?.classList.toggle('hidden', !q);
 
   const gameChars = state.characters.filter((c) => c.game === gameId);
-  const ratedInGame = gameChars.filter((c) => Boolean(state.userData.builds[c.id])).length;
+  const ratedInGame = gameChars.filter((c) => hasBuildData(state.userData.builds[c.id])).length;
 
   const headerEl = $('#catalogHeader');
   headerEl.style.setProperty('--game-accent', getGameAccent(gameId));
@@ -1202,8 +1230,8 @@ function renderCatalog() {
       if (b.rarity !== a.rarity) return b.rarity - a.rarity;
       return a.name.localeCompare(b.name);
     }
-    const aBuilt = state.userData.builds[a.id] ? 0 : 1;
-    const bBuilt = state.userData.builds[b.id] ? 0 : 1;
+    const aBuilt = hasBuildData(state.userData.builds[a.id]) ? 0 : 1;
+    const bBuilt = hasBuildData(state.userData.builds[b.id]) ? 0 : 1;
     if (aBuilt !== bBuilt) return aBuilt - bBuilt;
     const aGuide = a.hasGuide ? 0 : 1;
     const bGuide = b.hasGuide ? 0 : 1;
@@ -1294,8 +1322,9 @@ function renderFavorites() {
     .filter(Boolean);
 
   const evaluated = favChars.map((ch) => {
-    const b = state.userData.builds[ch.id];
-    return { ch, build: b || null, evalRes: b ? getCachedEval(ch, b) : null };
+    const rawBuild = state.userData.builds[ch.id];
+    const b = hasBuildData(rawBuild) ? rawBuild : null;
+    return { ch, build: b, evalRes: b ? getCachedEval(ch, b) : null };
   });
 
   const builtOnly = evaluated.filter((x) => x.evalRes);
@@ -1431,7 +1460,7 @@ function renderFavorites() {
                  <div class="rank-chip fav-rank-chip grade-color" style="--grade-c:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</div>
                  <div class="muted u-fav-rank-sub">${esc(evalRes.rank.label)}</div>
                </div>`
-            : `<span class="badge">Unrated</span>`
+            : `<span class="badge badge-unrated">Unrated</span>`
           }
           <button class="btn btn-primary btn-sm" data-open-build="${esc(ch.id)}">
             ${evalRes ? 'Edit Build' : 'Set Up Build'}
@@ -1583,7 +1612,7 @@ function renderModalHeader(ch) {
   const isFav = state.userData.favorites.includes(ch.id);
   const prydwenUrl = `${gm.prydwenBase}${ch.prydwenSlug || ''}`;
   const savedBuild = state.userData.builds[ch.id];
-  const savedEval = savedBuild ? evaluateBuild(ch, savedBuild) : null;
+  const savedEval = hasBuildData(savedBuild) ? evaluateBuild(ch, savedBuild) : null;
   const rarityBadge = ch.game === 'zzz' ? (ch.rarity === 5 ? 'S-Rank' : 'A-Rank') : `${ch.rarity || 5}★`;
 
   // Update tab counters cleanly
@@ -2828,7 +2857,7 @@ function buildTeamsTabHtml(ch) {
             ? String(slot.linked.role).split('·').pop().trim()
             : '';
           const metaLine = [elText, shortRole].filter(Boolean).join(' · ');
-          const builtRec = slot.linked && state.userData.builds[slot.linked.id]
+          const builtRec = slot.linked && hasBuildData(state.userData.builds[slot.linked.id])
             ? evaluateBuild(slot.linked, state.userData.builds[slot.linked.id])
             : null;
 
@@ -3900,14 +3929,17 @@ window.__exportActiveBuildCardDataUrl = async () => {
 function updateLiveEvaluation(ch) {
   const panel = $('#liveRankPanel');
   if (!panel) return;
-  const ev = evaluateBuild(ch, state.draftBuild);
   const d = state.draftBuild || {};
+  const gm = GAME_META[ch.game];
+  const isUnrated = !hasBuildData(d);
+  const ev = evaluateBuild(ch, d);
   const pillars = [ev.breakdown.weapon, ev.breakdown.sets, ev.breakdown.mainStats, ev.breakdown.stats];
 
-  // Reflect live stat status on the left stat input cards
+  // Reflect live stat status on the left stat input cards (keep neutral when unrated)
   const statusByKey = new Map(ev.statComparisons.map((sc) => [sc.key, sc.status]));
   $$('#buildEditorForm [data-stat-card]').forEach((card) => {
     card.classList.remove('st-ideal', 'st-good', 'st-low', 'st-overcap');
+    if (isUnrated) return;
     const st = statusByKey.get(card.dataset.statCard);
     if (st) card.classList.add(`st-${st}`);
   });
@@ -3915,7 +3947,7 @@ function updateLiveEvaluation(ch) {
   // Circular SVG score gauge
   const ringR = 42;
   const ringCirc = 2 * Math.PI * ringR;
-  const ringPct = Math.max(0, Math.min(100, Number(ev.score) || 0));
+  const ringPct = isUnrated ? 0 : Math.max(0, Math.min(100, Number(ev.score) || 0));
   const ringOffset = ringCirc * (1 - ringPct / 100);
 
   const statusLabels = {
@@ -3932,17 +3964,25 @@ function updateLiveEvaluation(ch) {
     d.secondarySet ? `<span class="rank-loadout-pill" title="${esc(d.secondarySet)}">${renderSetThumbHtml(ch.game, d.secondarySet, 'xs')}<span>${esc(d.secondarySet)}</span></span>` : ''
   ].filter(Boolean).join('');
 
-  const rankColorVar = gradeColor(ev.rank.grade);
-  const activeScaleIdx = RANK_SCALE_STEPS.indexOf(ev.rank.grade);
+  const rankColorVar = isUnrated ? 'var(--border-strong)' : gradeColor(ev.rank.grade);
+  const activeScaleIdx = isUnrated ? -1 : RANK_SCALE_STEPS.indexOf(ev.rank.grade);
   const scaleHtml = RANK_SCALE_STEPS.map((g, idx) => {
-    const cls = idx === activeScaleIdx ? 'is-active' : idx < activeScaleIdx ? 'is-passed' : '';
-    return `<span class="rank-scale-step ${cls}" style="${idx === activeScaleIdx ? `--step-c:${rankColorVar}` : ''}">${g}</span>`;
+    const cls = isUnrated
+      ? ''
+      : idx === activeScaleIdx
+        ? 'is-active'
+        : idx < activeScaleIdx
+          ? 'is-passed'
+          : '';
+    return `<span class="rank-scale-step ${cls}" style="${!isUnrated && idx === activeScaleIdx ? `--step-c:${rankColorVar}` : ''}">${g}</span>`;
   }).join('');
 
-  const weakStats = (ev.statComparisons || [])
-    .filter((sc) => sc.status === 'low' || sc.status === 'overcap' || sc.status === 'missing')
-    .map((sc) => sc.label);
-  const pieceEvalForSummary = Array.isArray(d.pieces) && d.pieces.length ? evaluatePieces(ch, d) : null;
+  const weakStats = isUnrated
+    ? []
+    : (ev.statComparisons || [])
+        .filter((sc) => sc.status === 'low' || sc.status === 'overcap' || sc.status === 'missing')
+        .map((sc) => sc.label);
+  const pieceEvalForSummary = !isUnrated && Array.isArray(d.pieces) && d.pieces.length ? evaluatePieces(ch, d) : null;
   const weakSlots = (pieceEvalForSummary?.upgradePriorities || []).slice(0, 3).map((p) => p.slotLabel);
   const growthParts = [];
   if (weakStats.length) growthParts.push(weakStats.join(', '));
@@ -3951,38 +3991,60 @@ function updateLiveEvaluation(ch) {
     ? `<div class="rank-growth-line"><span class="rank-growth-lbl">Room to improve:</span> ${esc(growthParts.join(' · '))}</div>`
     : '';
 
+  const unratedSubtitle = `Add your ${gm.weaponLabel} or ${getShortSetLabel(ch.game)} to start the evaluation`;
+
   panel.innerHTML = `
-    <div class="rank-hero-modern" style="--rank-accent:${rankColorVar}">
+    <div class="rank-hero-modern ${isUnrated ? 'is-unrated' : ''}" style="--rank-accent:${rankColorVar}">
       <div class="rank-ring-wrap">
         <svg class="rank-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
-          <circle class="rank-ring-bg" cx="50" cy="50" r="${ringR}" />
-          <circle class="rank-ring-fg grade-stroke" cx="50" cy="50" r="${ringR}" style="--grade-c:${rankColorVar}"
-            stroke-dasharray="${ringCirc.toFixed(1)}"
-            stroke-dashoffset="${ringOffset.toFixed(1)}" />
+          <circle class="rank-ring-bg ${isUnrated ? 'is-unrated' : ''}" cx="50" cy="50" r="${ringR}" />
+          ${!isUnrated ? `
+            <circle class="rank-ring-fg grade-stroke" cx="50" cy="50" r="${ringR}" style="--grade-c:${rankColorVar}"
+              stroke-dasharray="${ringCirc.toFixed(1)}"
+              stroke-dashoffset="${ringOffset.toFixed(1)}" />
+          ` : ''}
         </svg>
         <div class="rank-ring-center">
-          <span class="rank-ring-grade grade-color" style="--grade-c:${rankColorVar}">${ev.rank.grade}</span>
-          <span class="rank-ring-sub">${ev.score}<small>/100</small></span>
+          ${isUnrated
+            ? `<span class="rank-ring-grade is-unrated">—</span><span class="rank-ring-sub is-unrated">Unrated</span>`
+            : `<span class="rank-ring-grade grade-color" style="--grade-c:${rankColorVar}">${ev.rank.grade}</span><span class="rank-ring-sub">${ev.score}<small>/100</small></span>`
+          }
         </div>
       </div>
 
       <div class="rank-hero-meta">
         <div class="rank-eyebrow">Live Build Rating</div>
-        <div class="rank-verdict">${esc(ev.rank.label)}</div>
-        ${growthSummaryHtml}
+        <div class="rank-verdict ${isUnrated ? 'is-unrated' : ''}">${isUnrated ? 'Not rated yet' : esc(ev.rank.label)}</div>
+        ${isUnrated ? `<div class="rank-unrated-hint">${esc(unratedSubtitle)}</div>` : growthSummaryHtml}
         <div class="rank-hero-badges">
-          ${ev.breakdown.stats.bonus > 0 ? `<span class="badge badge-curated">+${ev.breakdown.stats.bonus} Excellence Bonus</span>` : ''}
+          ${!isUnrated && ev.breakdown.stats.bonus > 0 ? `<span class="badge badge-curated">+${ev.breakdown.stats.bonus} Excellence Bonus</span>` : ''}
+          ${isUnrated ? `<span class="badge badge-unrated">Unrated</span>` : ''}
           <span class="badge">Lv.${esc(d.level || 1)} · ${esc(ch.game === 'genshin' ? `C${d.constellation || 0}` : ch.game === 'hsr' ? `E${d.constellation || 0}` : `M${d.constellation || 0}`)}</span>
         </div>
       </div>
     </div>
 
-    <div class="rank-scale-bar" aria-label="Rank scale from B to SSS+">${scaleHtml}</div>
+    <div class="rank-scale-bar ${isUnrated ? 'is-unrated' : ''}" aria-label="Rank scale from B to SSS+">${scaleHtml}</div>
 
     ${loadoutPills ? `<div class="rank-loadout-strip">${loadoutPills}</div>` : ''}
 
     <div class="pillar-grid">
       ${pillars.map((p) => {
+        if (isUnrated) {
+          return `
+            <div class="pillar-card is-unrated">
+              <div class="pillar-head">
+                <span class="pillar-name">${esc(p.label)}</span>
+                <span class="pillar-nums">
+                  <strong class="pillar-score muted">—<span class="muted">/${p.max}</span></strong>
+                  <span class="pillar-pct">—</span>
+                </span>
+              </div>
+              <div class="bar-track pillar-track"><div class="bar-fill status-neutral dyn-w" style="--pct:0%"></div></div>
+              <div class="pillar-detail">Not set yet</div>
+            </div>
+          `;
+        }
         const pct = Math.min(100, Math.round((p.score / Math.max(1, p.max)) * 100));
         const stClass = pct >= 90 ? 'status-ideal' : pct >= 65 ? 'status-good' : 'status-low';
         return `
@@ -4007,26 +4069,28 @@ function updateLiveEvaluation(ch) {
         <div class="target-compare-list">
           ${ev.statComparisons.map((sc) => {
             const minMarkerPct = sc.ideal > 0 ? Math.min(92, Math.max(8, Math.round((sc.min / sc.ideal) * 100))) : 0;
-            const badgeText = statusLabels[sc.status] || sc.status;
-            const deltaVal = sc.actual !== null && Number.isFinite(sc.actual) ? Math.round((sc.actual - sc.ideal) * 10) / 10 : null;
+            const effStatus = isUnrated ? 'missing' : sc.status;
+            const badgeText = isUnrated ? 'Not set' : (statusLabels[sc.status] || sc.status);
+            const deltaVal = !isUnrated && sc.actual !== null && Number.isFinite(sc.actual) ? Math.round((sc.actual - sc.ideal) * 10) / 10 : null;
             const deltaStr = deltaVal !== null && deltaVal !== 0
               ? `<span class="target-delta st-${esc(sc.status)}">${deltaVal > 0 ? '+' : ''}${deltaVal}${esc(sc.unit)}</span>`
               : '';
+            const barPct = isUnrated ? 0 : Math.min(100, sc.pct);
             return `
               <div class="target-compare-row">
                 <div class="target-compare-head">
                   <span class="target-compare-name">
                     ${esc(sc.label)}
-                    <span class="stat-status-pill st-${esc(sc.status)}">${esc(badgeText)}</span>
+                    <span class="stat-status-pill st-${esc(effStatus)}">${esc(badgeText)}</span>
                   </span>
                   <span class="target-compare-vals">
-                    <strong>${sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
+                    <strong>${!isUnrated && sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
                     <span class="muted"> / ${sc.min}–${sc.ideal}${esc(sc.unit)}</span>
                     ${deltaStr}
                   </span>
                 </div>
                 <div class="bar-track target-track">
-                  <div class="bar-fill status-${esc(sc.status)} dyn-w" style="--pct:${Math.min(100, sc.pct)}%"></div>
+                  <div class="bar-fill status-${esc(effStatus)} dyn-w" style="--pct:${barPct}%"></div>
                   ${minMarkerPct ? `<span class="target-min-tick dyn-left" style="--left:${minMarkerPct}%" title="Minimum recommended: ${sc.min}${esc(sc.unit)}"></span>` : ''}
                 </div>
                 ${sc.note ? `<div class="target-compare-note">${esc(sc.note)}</div>` : ''}
@@ -4037,17 +4101,17 @@ function updateLiveEvaluation(ch) {
       </div>
     ` : ''}
 
-    ${ev.suggestions.length ? `
+    ${isUnrated ? '' : (ev.suggestions.length ? `
       <div class="rank-section">
         <div class="rank-section-title">Areas to Improve</div>
         <ul class="suggestion-list u-mt-2">
           ${ev.suggestions.map((s) => `<li class="suggestion-item prio-${esc(s.priority)}">${esc(s.text)}</li>`).join('')}
         </ul>
       </div>
-    ` : `<div class="rank-perfect-callout">✦ Outstanding build — all key parameters meet or exceed recommended endgame targets!</div>`}
+    ` : `<div class="rank-perfect-callout">✦ Outstanding build — all key parameters meet or exceed recommended endgame targets!</div>`)}
 
     <div class="rank-export-row">
-      <button type="button" class="btn btn-secondary btn-sm rank-export-btn" id="exportBuildCardBtn" title="Download a shareable PNG summary card of this build">
+      <button type="button" class="btn btn-secondary btn-sm rank-export-btn" id="exportBuildCardBtn" ${isUnrated ? 'disabled title="Add build data before exporting a summary card"' : 'title="Download a shareable PNG summary card of this build"'}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         <span>Export Build Summary Card (PNG)</span>
       </button>
