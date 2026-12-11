@@ -131,6 +131,30 @@ function formatDecimalValue(val) {
   return String(val).replace(/,/g, '.');
 }
 
+const GRADE_VAR_MAP = {
+  'SSS+': '--grade-sssplus',
+  'SSS': '--grade-sss',
+  'SS+': '--grade-ssplus',
+  'SS': '--grade-ss',
+  'S+': '--grade-splus',
+  'S': '--grade-s',
+  'A+': '--grade-aplus',
+  'A': '--grade-a',
+  'B+': '--grade-bplus',
+  'B': '--grade-b'
+};
+
+function gradeColor(grade) {
+  const token = GRADE_VAR_MAP[String(grade || 'B').toUpperCase()] || '--grade-b';
+  return `var(${token})`;
+}
+
+function resolveGradeColor(grade) {
+  const token = GRADE_VAR_MAP[String(grade || 'B').toUpperCase()] || '--grade-b';
+  const val = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  return val || '#94a3b8';
+}
+
 function initials(name) {
   return String(name || '?')
     .split(/\s+/)
@@ -631,7 +655,7 @@ function renderHome() {
       <span class="hero-metric-pill"><strong>${totalChars}</strong> Roster Units</span>
       <span class="hero-metric-pill"><strong>${totalFavs}</strong> Favorites</span>
       <span class="hero-metric-pill"><strong>${totalBuilt}</strong> Rated Builds</span>
-      ${avgRank ? `<span class="hero-metric-pill hero-metric-rank" style="--metric-color:${avgRank.color}">Avg <strong style="color:${avgRank.color}">${avgRank.grade}</strong> · ${avgScore}</span>` : ''}
+      ${avgRank ? `<span class="hero-metric-pill hero-metric-rank" style="--metric-color:${gradeColor(avgRank.grade)}">Avg <strong style="color:${gradeColor(avgRank.grade)}">${avgRank.grade}</strong> · ${avgScore}</span>` : ''}
     `;
   }
 
@@ -677,7 +701,7 @@ function renderHome() {
           <img class="hub-banner-img" src="${esc(info.banner)}" alt="${esc(gm.name)}" decoding="async" />
           <div class="hub-banner-overlay"></div>
           <span class="hub-badge">✦ ${esc(info.tag)}</span>
-          ${gameAvgRank ? `<span class="hub-avg-pill" title="Average rating across ${gameRated.length} built ${esc(gm.shortName)} units">Avg <strong style="color:${gameAvgRank.color}">${gameAvgRank.grade}</strong></span>` : ''}
+          ${gameAvgRank ? `<span class="hub-avg-pill" title="Average rating across ${gameRated.length} built ${esc(gm.shortName)} units">Avg <strong style="color:${gradeColor(gameAvgRank.grade)}">${gameAvgRank.grade}</strong></span>` : ''}
           <div class="hub-roster-strip">${avatarStripHtml}</div>
         </div>
 
@@ -790,7 +814,7 @@ function renderHomeLower(precomputedRated = null) {
                     <strong>${esc(ch.name)}</strong>
                     <span>${esc(gm.shortName)} · ${esc(ch.element)}</span>
                   </span>
-                  ${ev ? `<span class="home-recent-grade" style="color:${ev.rank.color}">${ev.rank.grade}</span>` : ''}
+                  ${ev ? `<span class="home-recent-grade" style="color:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : ''}
                 </button>
               `;
             }).join('')}
@@ -836,10 +860,10 @@ function renderHomeLower(precomputedRated = null) {
   const tierPillsHtml = hasVisibleRated
     ? `
       <div class="home-tier-summary">
-        ${tierCounts.sss ? `<span class="tier-mini-pill" style="--tier-c:#f472b6"><strong>${tierCounts.sss}</strong> SSS / SSS+</span>` : ''}
-        ${tierCounts.ss ? `<span class="tier-mini-pill" style="--tier-c:#fbbf24"><strong>${tierCounts.ss}</strong> SS / SS+</span>` : ''}
-        ${tierCounts.s ? `<span class="tier-mini-pill" style="--tier-c:#4ade80"><strong>${tierCounts.s}</strong> S / S+</span>` : ''}
-        ${tierCounts.other ? `<span class="tier-mini-pill" style="--tier-c:#94a3b8"><strong>${tierCounts.other}</strong> ≤ A+</span>` : ''}
+        ${tierCounts.sss ? `<span class="tier-mini-pill" style="--tier-c:var(--grade-sssplus)"><strong>${tierCounts.sss}</strong> SSS / SSS+</span>` : ''}
+        ${tierCounts.ss ? `<span class="tier-mini-pill" style="--tier-c:var(--grade-ssplus)"><strong>${tierCounts.ss}</strong> SS / SS+</span>` : ''}
+        ${tierCounts.s ? `<span class="tier-mini-pill" style="--tier-c:var(--grade-s)"><strong>${tierCounts.s}</strong> S / S+</span>` : ''}
+        ${tierCounts.other ? `<span class="tier-mini-pill" style="--tier-c:var(--grade-b)"><strong>${tierCounts.other}</strong> ≤ A+</span>` : ''}
       </div>
     `
     : '';
@@ -872,9 +896,9 @@ function renderHomeLower(precomputedRated = null) {
             </div>
           </div>
           <div class="home-spot-rank">
-            <span class="home-spot-grade" style="color:${evalRes.rank.color}">${evalRes.rank.grade}</span>
+            <span class="home-spot-grade" style="color:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade}</span>
             <span class="home-spot-score">${evalRes.score}</span>
-            <span class="home-spot-minibar" aria-hidden="true"><span style="width:${barPct}%;background:${evalRes.rank.color}"></span></span>
+            <span class="home-spot-minibar" aria-hidden="true"><span style="width:${barPct}%;background:${gradeColor(evalRes.rank.grade)}"></span></span>
           </div>
         </button>
       `;
@@ -1057,7 +1081,7 @@ function renderHomeSearchResults(query) {
           <strong>${esc(ch.name)}</strong>
           <span class="muted">${esc(gm.shortName)} · ${esc(ch.element)}${ch.role ? ` · ${esc(ch.role)}` : ''}</span>
         </div>
-        ${ev ? `<span class="rank-pill" style="color:${ev.rank.color};border-color:${ev.rank.color}55;font-size:0.74rem;padding:2px 8px">${ev.rank.grade}</span>` : `<span class="muted" style="font-size:0.75rem">Guide ↗</span>`}
+        ${ev ? `<span class="rank-pill" style="color:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : `<span class="muted">Guide ↗</span>`}
       </button>
     `;
   }).join('');
@@ -1216,7 +1240,7 @@ function renderCatalog() {
 
         <div class="card-footer">
           ${evalRes
-            ? `<span class="rank-chip" style="color:${evalRes.rank.color}">${evalRes.rank.grade} · ${evalRes.score}</span>`
+            ? `<span class="rank-chip" style="color:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</span>`
             : `<span class="muted" style="font-size:0.78rem;margin:0">No saved build</span>`
           }
           <button class="btn btn-secondary btn-sm" data-open-build="${esc(ch.id)}">
@@ -1259,14 +1283,14 @@ function renderFavorites() {
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Account Average</div>
-      <div class="kpi-value" style="color:${avgRank ? avgRank.color : 'var(--muted)'}">
+      <div class="kpi-value" style="color:${avgRank ? gradeColor(avgRank.grade) : 'var(--muted)'}">
         ${avgRank ? `${avgRank.grade} (${avgScore})` : '—'}
       </div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Highest Ranked</div>
-      <div class="kpi-value" style="font-size:1.15rem">
-        ${topBuilt ? `${esc(topBuilt.ch.name)} <span style="color:${topBuilt.evalRes.rank.color}">(${topBuilt.evalRes.rank.grade})</span>` : '—'}
+      <div class="kpi-value kpi-value-sm">
+        ${topBuilt ? `${esc(topBuilt.ch.name)} <span style="color:${gradeColor(topBuilt.evalRes.rank.grade)}">(${topBuilt.evalRes.rank.grade})</span>` : '—'}
       </div>
     </div>
   `;
@@ -1371,7 +1395,7 @@ function renderFavorites() {
         <div style="display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap">
           ${evalRes
             ? `<div style="text-align:right">
-                 <div class="rank-chip" style="color:${evalRes.rank.color};font-size:0.95rem">${evalRes.rank.grade} · ${evalRes.score}</div>
+                 <div class="rank-chip fav-rank-chip" style="color:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</div>
                  <div class="muted" style="font-size:0.72rem;margin:2px 0 0">${esc(evalRes.rank.label)}</div>
                </div>`
             : `<span class="badge">Unrated</span>`
@@ -1540,7 +1564,7 @@ function renderModalHeader(ch) {
   const myBuildTabBtn = $('#modalTabs [data-tab="mybuild"]');
   if (myBuildTabBtn) {
     myBuildTabBtn.innerHTML = savedEval
-      ? `My Build &amp; Ranking <span class="tab-rank-pill" style="color:${savedEval.rank.color};border-color:${savedEval.rank.color}55">${savedEval.rank.grade}</span>`
+      ? `My Build &amp; Ranking <span class="tab-rank-pill" style="color:${gradeColor(savedEval.rank.grade)}">${savedEval.rank.grade}</span>`
       : 'My Build &amp; Ranking (B → SSS+)';
   }
   const piecesTabBtn = $('#piecesTabBtn');
@@ -1606,9 +1630,9 @@ function renderModalHeader(ch) {
 
       <div class="char-hero-rating-slot">
         ${savedEval ? `
-          <button type="button" class="char-hero-rank-card" data-switch-char-tab="mybuild" title="Open My Build & Ranking" style="--rank-accent:${savedEval.rank.color}">
+          <button type="button" class="char-hero-rank-card" data-switch-char-tab="mybuild" title="Open My Build & Ranking" style="--rank-accent:${gradeColor(savedEval.rank.grade)}">
             <div class="char-hero-rank-left">
-              <span class="char-hero-rank-grade" style="color:${savedEval.rank.color}">${savedEval.rank.grade}</span>
+              <span class="char-hero-rank-grade" style="color:${gradeColor(savedEval.rank.grade)}">${savedEval.rank.grade}</span>
             </div>
             <div class="char-hero-rank-info">
               <span class="char-header-rank-lbl">Saved Build Rating</span>
@@ -1803,7 +1827,7 @@ function renderPiecesKpiHtml(pieceRes, gearWord) {
       }
       <div class="pieces-kpi">
         <div class="pieces-kpi-label">Average Piece Grade</div>
-        <div class="pieces-kpi-val" style="color:${summary.avgRank.color}">${summary.avgRank.grade} (${summary.avgScore})</div>
+        <div class="pieces-kpi-val" style="color:${gradeColor(summary.avgRank.grade)}">${summary.avgRank.grade} (${summary.avgScore})</div>
         <div class="pieces-kpi-sub">Across ${summary.pieceCount} equipped ${esc(gearWord.toLowerCase())}</div>
       </div>
       <div class="pieces-kpi">
@@ -1862,7 +1886,7 @@ function buildPiecesTabHtml(ch) {
       const slotSchema = schema.slots.find((s) => s.key === p.slotKey) || {};
       const analyzed = pieceRes?.pieces?.[pIdx];
       const rankChip = analyzed
-        ? `<span class="rank-chip" data-piece-rank="${pIdx}" style="color:${analyzed.rank.color}">${analyzed.rank.grade} · ${analyzed.score}</span>`
+        ? `<span class="rank-chip" data-piece-rank="${pIdx}" style="color:${gradeColor(analyzed.rank.grade)}">${analyzed.rank.grade} · ${analyzed.score}</span>`
         : '';
 
       const mainControl = slotSchema.fixedMain
@@ -2033,7 +2057,7 @@ function buildPiecesTabHtml(ch) {
               <div class="piece-set-name">${esc(p.setName)}</div>
             </div>
           </div>
-          <span class="rank-chip" style="color:${p.rank.color}">${p.rank.grade} · ${p.score}</span>
+          <span class="rank-chip" style="color:${gradeColor(p.rank.grade)}">${p.rank.grade} · ${p.score}</span>
         </div>
 
         <div class="piece-main-row">
@@ -2159,7 +2183,7 @@ function wirePiecesEditorEvents(ch) {
       pieceRes.pieces.forEach((p, idx) => {
         const chip = $(`[data-piece-rank="${idx}"]`);
         if (chip) {
-          chip.style.color = p.rank.color;
+          chip.style.color = gradeColor(p.rank.grade);
           chip.textContent = `${p.rank.grade} · ${p.score}`;
         }
       });
@@ -2761,7 +2785,7 @@ function buildTeamsTabHtml(ch) {
             <div class="team-slot-info">
               <div class="team-slot-name-row">
                 <span class="team-slot-name" title="${esc(displayName)}">${esc(displayName)}</span>
-                ${builtRec ? `<span class="team-slot-rank" style="color:${builtRec.rank.color};border-color:${builtRec.rank.color}55" title="Your saved build: ${builtRec.rank.grade} (${builtRec.score})">${builtRec.rank.grade}</span>` : ''}
+                ${builtRec ? `<span class="team-slot-rank" style="color:${gradeColor(builtRec.rank.grade)}" title="Your saved build: ${builtRec.rank.grade} (${builtRec.score})">${builtRec.rank.grade}</span>` : ''}
               </div>
               <div class="team-slot-meta">
                 ${slot.isCurrent
@@ -3584,15 +3608,16 @@ async function generateBuildSummaryCardDataUrl(ch, build, ev) {
   const pct = Math.max(0, Math.min(100, Number(ev.score) || 0)) / 100;
   ctx.beginPath();
   ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
-  ctx.strokeStyle = ev.rank.color || th.accent;
+  const rankColor = resolveGradeColor(ev.rank.grade);
+  ctx.strokeStyle = rankColor || th.accent;
   ctx.lineWidth = 11;
   ctx.lineCap = 'round';
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = ev.rank.color || th.accent;
-  ctx.font = `900 40px ${fontSans}`;
+  ctx.fillStyle = rankColor || th.accent;
+  ctx.font = `800 40px ${fontSans}`;
   ctx.fillText(ev.rank.grade, cx, cy - 8);
   ctx.fillStyle = th.text;
   ctx.font = `700 18px ${fontSans}`;
@@ -3855,24 +3880,25 @@ function updateLiveEvaluation(ch) {
     d.secondarySet ? `<span class="rank-loadout-pill" title="${esc(d.secondarySet)}">${renderSetThumbHtml(ch.game, d.secondarySet, 'xs')}<span>${esc(d.secondarySet)}</span></span>` : ''
   ].filter(Boolean).join('');
 
+  const rankColorVar = gradeColor(ev.rank.grade);
   const activeScaleIdx = RANK_SCALE_STEPS.indexOf(ev.rank.grade);
   const scaleHtml = RANK_SCALE_STEPS.map((g, idx) => {
     const cls = idx === activeScaleIdx ? 'is-active' : idx < activeScaleIdx ? 'is-passed' : '';
-    return `<span class="rank-scale-step ${cls}" style="${idx === activeScaleIdx ? `--step-c:${ev.rank.color}` : ''}">${g}</span>`;
+    return `<span class="rank-scale-step ${cls}" style="${idx === activeScaleIdx ? `--step-c:${rankColorVar}` : ''}">${g}</span>`;
   }).join('');
 
   panel.innerHTML = `
-    <div class="rank-hero-modern" style="--rank-accent:${ev.rank.color}">
+    <div class="rank-hero-modern" style="--rank-accent:${rankColorVar}">
       <div class="rank-ring-wrap">
         <svg class="rank-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
           <circle class="rank-ring-bg" cx="50" cy="50" r="${ringR}" />
           <circle class="rank-ring-fg" cx="50" cy="50" r="${ringR}"
-            stroke="${ev.rank.color}"
+            style="stroke:${rankColorVar}"
             stroke-dasharray="${ringCirc.toFixed(1)}"
             stroke-dashoffset="${ringOffset.toFixed(1)}" />
         </svg>
         <div class="rank-ring-center">
-          <span class="rank-ring-grade" style="color:${ev.rank.color}">${ev.rank.grade}</span>
+          <span class="rank-ring-grade" style="color:${rankColorVar}">${ev.rank.grade}</span>
           <span class="rank-ring-sub">${ev.score}<small>/100</small></span>
         </div>
       </div>
@@ -3920,7 +3946,7 @@ function updateLiveEvaluation(ch) {
             const badgeText = statusLabels[sc.status] || sc.status;
             const deltaVal = sc.actual !== null && Number.isFinite(sc.actual) ? Math.round((sc.actual - sc.ideal) * 10) / 10 : null;
             const deltaStr = deltaVal !== null && deltaVal !== 0
-              ? `<span class="target-delta ${deltaVal > 0 ? 'pos' : 'neg'}">${deltaVal > 0 ? '+' : ''}${deltaVal}${esc(sc.unit)}</span>`
+              ? `<span class="target-delta st-${esc(sc.status)}">${deltaVal > 0 ? '+' : ''}${deltaVal}${esc(sc.unit)}</span>`
               : '';
             return `
               <div class="target-compare-row">
@@ -4086,7 +4112,7 @@ async function handleEnkaFetch(e) {
           </div>
           <div style="display:flex;align-items:center;gap:10px">
             ${previewEval
-              ? `<span class="rank-chip" style="color:${previewEval.rank.color}">${previewEval.rank.grade} · ${previewEval.score}</span>`
+              ? `<span class="rank-chip" style="color:${gradeColor(previewEval.rank.grade)}">${previewEval.rank.grade} · ${previewEval.score}</span>`
               : `<span class="badge">Not in catalog</span>`
             }
             <button class="btn btn-primary btn-sm" data-import-enka="${idx}" ${!match ? 'disabled title="Sync catalog from GitHub first"' : ''}>
