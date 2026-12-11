@@ -184,6 +184,12 @@ function getCachedEval(ch, build) {
   return res;
 }
 
+function syncWorkspaceLayoutMode() {
+  const isDense = state.activeView === 'character' && (state.modalTab === 'mybuild' || state.modalTab === 'pieces');
+  $('.main-content')?.classList.toggle('is-wide-view', isDense);
+  $('#updateBanner')?.classList.toggle('is-wide-view', isDense);
+}
+
 function switchView(viewName) {
   if (viewName !== 'character' && state.activeView === 'character') {
     state.modalCharId = null;
@@ -208,6 +214,7 @@ function switchView(viewName) {
     const isMatch = viewName !== 'character' && viewName !== 'catalog' && b.dataset.view === viewName;
     b.classList.toggle('active', isMatch);
   });
+  syncWorkspaceLayoutMode();
 }
 
 function openGameCatalog(gameId) {
@@ -453,8 +460,106 @@ function renderAll() {
     renderCatalog();
   }
   renderFavorites();
+  renderEnkaRecentImports();
   renderSystemStats();
   if (state.modalCharId) renderModalBody();
+}
+
+function renderEnkaRecentImports() {
+  const host = $('#enkaRecentPanel');
+  if (!host) return;
+  const lastUid = state.userData.lastUid || {};
+  const builds = state.userData.builds || {};
+  const charById = new Map(state.characters.map((c) => [c.id, c]));
+
+  const entries = ['genshin', 'hsr', 'zzz']
+    .filter((gameId) => Boolean(lastUid[gameId]))
+    .map((gameId) => {
+      let totalBuilds = 0;
+      let withPieces = 0;
+      let latestMs = 0;
+      for (const [charId, build] of Object.entries(builds)) {
+        const ch = charById.get(charId);
+        if (!ch || ch.game !== gameId) continue;
+        totalBuilds += 1;
+        if (Array.isArray(build?.pieces) && build.pieces.length > 0) withPieces += 1;
+        if (build?.updatedAt) {
+          const ms = Date.parse(build.updatedAt);
+          if (Number.isFinite(ms) && ms > latestMs) latestMs = ms;
+        }
+      }
+      return {
+        gameId,
+        uid: String(lastUid[gameId]),
+        totalBuilds,
+        withPieces,
+        latestDate: latestMs ? new Date(latestMs).toLocaleDateString() : 'Saved UID'
+      };
+    });
+
+  if (!entries.length) {
+    host.innerHTML = `
+      <div class="enka-empty-state">
+        <div class="enka-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </div>
+        <h3>No Recent Imports Yet</h3>
+        <p class="muted">
+          Enter your UID above to import characters, weapons, sets, and piece substats directly from Enka.Network.
+        </p>
+        <div class="enka-empty-tip">
+          <strong>Showcase tip:</strong> Open your in-game profile settings and enable <em>Show Character Details</em> (Public Showcase) before fetching.
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const cardsHtml = entries.map((item) => {
+    const gm = GAME_META[item.gameId];
+    const countText = item.totalBuilds
+      ? `${item.totalBuilds} saved ${item.totalBuilds === 1 ? 'character' : 'characters'}${item.withPieces ? ` · ${item.withPieces} with gear` : ''}`
+      : 'Ready to fetch Showcase';
+    return `
+      <div class="enka-recent-card enka-recent-${esc(item.gameId)}">
+        <div class="enka-recent-head">
+          <span class="enka-recent-game">
+            <span class="enka-recent-dot" aria-hidden="true"></span>
+            <strong>${esc(gm.name)}</strong>
+          </span>
+          <span class="enka-recent-date">${esc(item.latestDate)}</span>
+        </div>
+        <div class="enka-recent-uid">UID ${esc(item.uid)}</div>
+        <div class="enka-recent-meta">${esc(countText)}</div>
+        <div class="enka-recent-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-load-recent-game="${esc(item.gameId)}" data-load-recent-uid="${esc(item.uid)}">Load Showcase</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  host.innerHTML = `
+    <div class="enka-recent-header">
+      <div>
+        <h3>Recent Imports</h3>
+        <p class="muted">Saved UIDs linked to your local builds. Click any card to refresh its Showcase.</p>
+      </div>
+      <span class="enka-recent-count">${entries.length} ${entries.length === 1 ? 'account' : 'accounts'}</span>
+    </div>
+    <div class="enka-recent-grid">${cardsHtml}</div>
+  `;
+
+  $$('[data-load-recent-uid]', host).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const g = btn.dataset.loadRecentGame;
+      const u = btn.dataset.loadRecentUid;
+      if (!g || !u) return;
+      state.enkaGame = g;
+      $$('#enkaGamePicker .game-pill').forEach((p) => p.classList.toggle('active', p.dataset.enkaGame === g));
+      $('#enkaUid').value = u;
+      $('#enkaForm')?.requestSubmit();
+    });
+  });
 }
 
 const RECENT_CHARS_STORAGE_KEY = 'hoyo_build_hub_recent_v1';
@@ -1530,6 +1635,7 @@ function updateModalTabButtons() {
 }
 
 function renderModalBody() {
+  syncWorkspaceLayoutMode();
   const rawChar = state.characters.find((c) => c.id === state.modalCharId);
   if (!rawChar) return;
   const ch = getActiveCharVariant(rawChar);
@@ -3883,6 +3989,7 @@ async function handleEnkaFetch(e) {
     });
     state.enkaResponse = res;
     state.userData.lastUid[game] = res.uid;
+    renderEnkaRecentImports();
 
     statusEl.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0">
