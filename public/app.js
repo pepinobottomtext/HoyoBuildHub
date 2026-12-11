@@ -526,7 +526,21 @@ async function bootstrap() {
 }
 
 function syncEnkaUidInput() {
-  $('#enkaUid').value = state.userData.lastUid?.[state.enkaGame] || '';
+  const inp = $('#enkaUid');
+  if (inp) inp.value = state.userData.lastUid?.[state.enkaGame] || '';
+}
+
+function selectEnkaGame(gameId, { focusInput = false, preserveUid = false } = {}) {
+  if (!gameId) return;
+  state.enkaGame = gameId;
+  $$('#enkaGamePicker .game-pill').forEach((b) => b.classList.toggle('active', b.dataset.enkaGame === gameId));
+  $$('#enkaSupportedPanel .enka-supported-tile').forEach((t) => {
+    const active = t.dataset.supportedGame === gameId;
+    t.classList.toggle('is-selected', active);
+    t.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  if (!preserveUid) syncEnkaUidInput();
+  if (focusInput) $('#enkaUid')?.focus();
 }
 
 function renderAll() {
@@ -541,8 +555,75 @@ function renderAll() {
   }
   renderFavorites();
   renderEnkaRecentImports();
+  renderEnkaSupportedGames();
   renderSystemStats();
   if (state.modalCharId) renderModalBody();
+}
+
+function renderEnkaSupportedGames() {
+  const host = $('#enkaSupportedPanel');
+  if (!host) return;
+
+  const defs = [
+    {
+      id: 'hsr',
+      short: 'HSR',
+      name: 'Honkai: Star Rail',
+      accentVar: 'var(--hsr)',
+      imports: ['Character & Eidolons', 'Light Cone', 'Relics & Planars', 'Substats & Rolls']
+    },
+    {
+      id: 'zzz',
+      short: 'ZZZ',
+      name: 'Zenless Zone Zero',
+      accentVar: 'var(--zzz)',
+      imports: ['Agent & Mindscapes', 'W-Engine', 'Drive Discs (1–6)', 'Substats & Rolls']
+    },
+    {
+      id: 'genshin',
+      short: 'Genshin',
+      name: 'Genshin Impact',
+      accentVar: 'var(--genshin)',
+      imports: ['Character & Constellations', 'Weapon', 'Artifact Sets', 'Substats & Rolls']
+    }
+  ];
+
+  const tilesHtml = defs.map((g) => {
+    const count = state.characters.filter((c) => c.game === g.id).length;
+    const isSelected = state.enkaGame === g.id;
+    return `
+      <button type="button" class="enka-supported-tile enka-tile-${g.id} ${isSelected ? 'is-selected' : ''}" data-supported-game="${g.id}" aria-pressed="${isSelected ? 'true' : 'false'}">
+        <div class="enka-supported-top">
+          <span class="enka-supported-title">
+            <span class="enka-supported-dot" aria-hidden="true"></span>
+            <strong>${esc(g.name)}</strong>
+          </span>
+          <span class="enka-supported-badge">${esc(g.short)}</span>
+        </div>
+        <div class="enka-supported-count"><strong>${count}</strong> characters in catalog</div>
+        <div class="enka-supported-imports">
+          ${g.imports.map((tag) => `<span class="enka-import-chip">${esc(tag)}</span>`).join('')}
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  host.innerHTML = `
+    <div class="enka-supported-head">
+      <div>
+        <h3>Supported Games</h3>
+        <p class="muted">Click a game to select it in the Showcase importer above.</p>
+      </div>
+      <span class="enka-recent-count">${state.characters.length} total units</span>
+    </div>
+    <div class="enka-supported-grid">${tilesHtml}</div>
+  `;
+
+  $$('[data-supported-game]', host).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectEnkaGame(btn.dataset.supportedGame, { focusInput: true });
+    });
+  });
 }
 
 function renderEnkaRecentImports() {
@@ -580,16 +661,20 @@ function renderEnkaRecentImports() {
   if (!entries.length) {
     host.innerHTML = `
       <div class="enka-empty-state">
-        <div class="enka-empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <div class="enka-empty-head">
+          <div class="enka-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </div>
+          <div>
+            <h3>No Recent Imports Yet</h3>
+            <p class="muted">Follow these three quick steps to pull your Showcase:</p>
+          </div>
         </div>
-        <h3>No Recent Imports Yet</h3>
-        <p class="muted">
-          Enter your UID above to import characters, weapons, sets, and piece substats directly from Enka.Network.
-        </p>
-        <div class="enka-empty-tip">
-          <strong>Showcase tip:</strong> Open your in-game profile settings and enable <em>Show Character Details</em> (Public Showcase) before fetching.
-        </div>
+        <ol class="enka-steps">
+          <li><span class="enka-step-num">1</span><span>Open your profile in game</span></li>
+          <li><span class="enka-step-num">2</span><span>Enable <strong>Show Character Details</strong></span></li>
+          <li><span class="enka-step-num">3</span><span>Paste your UID and click <strong>Load Showcase</strong></span></li>
+        </ol>
       </div>
     `;
     return;
@@ -634,8 +719,7 @@ function renderEnkaRecentImports() {
       const g = btn.dataset.loadRecentGame;
       const u = btn.dataset.loadRecentUid;
       if (!g || !u) return;
-      state.enkaGame = g;
-      $$('#enkaGamePicker .game-pill').forEach((p) => p.classList.toggle('active', p.dataset.enkaGame === g));
+      selectEnkaGame(g, { preserveUid: true });
       $('#enkaUid').value = u;
       $('#enkaForm')?.requestSubmit();
     });
@@ -4465,9 +4549,7 @@ function initEvents() {
   $('#enkaGamePicker').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-enka-game]');
     if (!btn) return;
-    state.enkaGame = btn.dataset.enkaGame;
-    $$('#enkaGamePicker .game-pill').forEach((b) => b.classList.toggle('active', b === btn));
-    syncEnkaUidInput();
+    selectEnkaGame(btn.dataset.enkaGame);
   });
 
   $('#customGameSeg').addEventListener('click', (e) => {
@@ -4503,9 +4585,7 @@ function initEvents() {
       const g = gotoEnkaBtn.dataset.gotoEnka;
       closeModal();
       if (g) {
-        state.enkaGame = g;
-        $$('#enkaGamePicker .game-pill').forEach((b) => b.classList.toggle('active', b.dataset.enkaGame === g));
-        $('#enkaUid').value = state.userData.lastUid?.[g] || '';
+        selectEnkaGame(g);
       }
       switchView('enka');
       return;
