@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.3.0-6366F1?style=for-the-badge" alt="Version 1.3.0" />
+  <img src="https://img.shields.io/badge/Version-v1.3.1-6366F1?style=for-the-badge" alt="Version 1.3.1" />
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Linux-AppImage%20(x86__64)-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux AppImage" />
   <img src="https://img.shields.io/badge/Roster-290%2B%20Characters-8B5CF6?style=for-the-badge" alt="290+ Characters" />
@@ -108,7 +108,7 @@ Download the latest release for your operating system from the **[Releases](http
 
 ### Windows (Windows 10 / 11 — 64-bit)
 
-1. Download **`HoYo-Build-Hub-Setup-1.3.0.exe`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
+1. Download **`HoYo-Build-Hub-Setup-1.3.1.exe`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
 2. Double-click the installer to launch the setup wizard.
    - *Note:* Because this is an independent open-source app without a commercial code-signing certificate, **Windows SmartScreen** may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** to proceed.
 3. Choose your preferred installation folder and finish the setup. Shortcuts are created automatically in the **Start Menu** and on the **Desktop**.
@@ -122,14 +122,14 @@ Download the latest release for your operating system from the **[Releases](http
 
 ### Linux (x86_64 — AppImage)
 
-1. Download **`HoYo-Build-Hub-1.3.0-x86_64.AppImage`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
+1. Download **`HoYo-Build-Hub-1.3.1-x86_64.AppImage`** from the **[Releases](https://github.com/pepinobottomtext/HoyoBuildHub/releases/latest)** page.
 2. Make the file executable:
    - **Via File Manager:** Right-click the `.AppImage` → **Properties → Permissions** → check **Allow executing file as program**.
    - **Via Terminal:**
      ```bash
-     chmod +x HoYo-Build-Hub-1.3.0-x86_64.AppImage
+     chmod +x HoYo-Build-Hub-1.3.1-x86_64.AppImage
      ```
-3. Double-click the `.AppImage` (or run `./HoYo-Build-Hub-1.3.0-x86_64.AppImage` in a terminal) to launch.
+3. Double-click the `.AppImage` (or run `./HoYo-Build-Hub-1.3.1-x86_64.AppImage` in a terminal) to launch.
    - If you use **AppImageLauncher**, it will automatically offer to integrate the app into your desktop application menu.
 
 **Linux Notes:**
@@ -137,6 +137,22 @@ Download the latest release for your operating system from the **[Releases](http
 - **FUSE:** AppImages require `fuse2` (`libfuse2` / `fuse2`). On distros without FUSE2, launch with `--appimage-extract-and-run`.
 - **User Data Location:** `~/.config/hoyo-build-hub-desktop/data`.
 - **Optional Screen OCR Packages:** Enka UID Import, Manual Entry, and Clipboard/File inputs work out of the box. For in-app screen-area capture & local OCR on Linux, install `tesseract`, `python-pillow`, `python-numpy`, plus `grim` & `slurp` (Hyprland/wlroots) or `spectacle` (KDE Plasma).
+
+---
+
+## Bundled Offline Fonts
+
+HoYo Build Hub bundles `Inter-Variable.woff2` and `JetBrainsMono-Variable.woff2` locally in `public/fonts/` with zero CDN requests so the app renders identically offline on Windows and Linux.
+
+To rebuild `public/fonts/Inter-Variable.woff2` from the upstream variable `Inter[opsz,wght].ttf` while preserving the variable `wght` axis and UI text symbols (`★`, `→`, `↗`, `✓`, `·`, `–`, `—`, `≤`):
+
+```bash
+pyftsubset Inter\[opsz,wght\].ttf \
+  --output-file=public/fonts/Inter-Variable.woff2 \
+  --flavor=woff2 \
+  --layout-features='kern,liga,calt,tnum,cv05' \
+  --unicodes="U+0000-00FF,U+00B7,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2013-2014,U+20AC,U+2122,U+2190-2193,U+2197,U+2212,U+2215,U+2264-2265,U+2605-2606,U+2713,U+FEFF,U+FFFD"
+```
 
 ---
 

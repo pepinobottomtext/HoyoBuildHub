@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to **HoYo Build Hub** are documented in this file.
+
+## [1.3.1] - 2026-12-11
+
+### UI / UX Polish & Fixes
+- **Command Center Featured Meta Counts:** Fixed per-game filter pill counts (`All / HSR / ZZZ / Genshin`) in the *Featured Meta Characters* panel when the user has no rated builds yet, deriving counts directly from the featured roster list so `All` matches the exact number of displayed cards.
+- **Neutral Unrated Build State:** Added a presentation-only unrated state in *My Build & Ranking*, *Favorites*, *Command Center*, *Catalog*, *Teams*, and the character header so empty builds show `—` / *Not rated yet*, a neutral score ring (`--border-strong`), no highlighted chip on the `B → SSS+` scale, and neutral pillar cards instead of a misleading `B · 0/100` grade. Scoring algorithms remain untouched.
+- **Clearer Numeric Placeholders:** Prefixed all numeric input placeholders (key scored stats, optional stats, level/constellation/refinement, and piece editor values) with `e.g.` and softened `::placeholder` contrast (`color-mix(in srgb, var(--muted) 55%, transparent)`).
+- **UID Import Layout & Supported Games:** Aligned top card heights with `align-items: stretch`, removed the duplicated Showcase tip on the empty Recent Imports card in favor of 3 numbered setup steps, and added a full-width *Supported Games* section with clickable HSR / ZZZ / Genshin tiles in canonical game accents.
+- **Consistent Icons & Expanded Offline Font Subset:** Introduced a reusable Lucide-style inline SVG `icon(name)` helper for UI arrows, external links, checkmarks, stars, and close icons; rebuilt `public/fonts/Inter-Variable.woff2` with `pyftsubset` to natively include `★`, `→`, `↗`, `✓`, `·`, `–`, `—`, and `≤` while preserving the variable `wght` axis.
+- **Favorites Polish:** Unified empty `—` KPI alignment across *Account Average* and *Highest Ranked* via `.kpi-value-empty`, replaced the `⌕` glyph with the Lucide search SVG, moved unrated row hints left-aligned under role/element as `"No build yet"`, and applied the neutral `.badge-unrated` style.
+- **100% Tokenized Transparencies:** Replaced all hardcoded `rgba(...)` transparencies outside `:root` with semantic design tokens and `color-mix(in srgb, ...)` — including theme-reactive `body` radial gradients using `--theme-accent` and `--theme-accent-2` (`0` remaining `rgba(` outside `:root`).
+
+## [1.3.0] - 2026-12-11
+
+### Design System & Desktop UI Refactor
+- Left desktop sidebar navigation with canonical game badges (`HSR`, `ZZZ`, `GI`) and full-width left-aligned workspace layout up to `1600px` (`2560px` high-DPI scaling).
+- Bundled offline variable fonts (`Inter` and `JetBrains Mono`), strict 8-step typography scale, `tabular-nums`, normalized dot-decimal formatting, and zero `font-weight: 900`.
+- Unified grade progression palette (`--grade-b` through `--grade-sssplus`), semantic status colors, standardized `36px` / `30px` button variants, uniform border radii, and zero static inline `style="..."` in `app.js`.
+- Dense view hierarchy upgrades: collapsible *Unused* substat rolls on *Relics & Substat Roll Map*, single rating focal point on *My Build & Ranking*, actionable *Room to improve* summary line, stat-tile grid with `formatBytes` on *Sync & Manage*, and clean `dev build` version display.
