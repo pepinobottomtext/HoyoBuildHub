@@ -546,7 +546,7 @@ a:hover {
 
 .nav-btn:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--surface-subtle);
 }
 
 .nav-btn:hover svg {
@@ -556,16 +556,16 @@ a:hover {
 .nav-btn.active {
   color: var(--text);
   background: var(--theme-accent-soft);
-  border-color: var(--theme-accent-border);
+  border-color: transparent;
   font-weight: 600;
 }
 
 .nav-btn.active::before {
   content: '';
   position: absolute;
-  left: -1px;
-  top: 7px;
-  bottom: 7px;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
   width: 3px;
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
   background: var(--theme-accent);
@@ -612,12 +612,30 @@ a:hover {
   transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease);
 }
 
+.sidebar-game-hsr {
+  --sb-accent: var(--hsr);
+  --sb-soft: var(--hsr-soft);
+  --sb-border: var(--hsr-border);
+}
+
+.sidebar-game-zzz {
+  --sb-accent: var(--zzz);
+  --sb-soft: var(--zzz-soft);
+  --sb-border: var(--zzz-border);
+}
+
+.sidebar-game-genshin {
+  --sb-accent: var(--genshin);
+  --sb-soft: var(--genshin-soft);
+  --sb-border: var(--genshin-border);
+}
+
 .sidebar-game-dot {
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);
   background: var(--sb-accent);
-  opacity: 0.72;
+  opacity: 0.85;
   flex-shrink: 0;
   transition: opacity 0.14s var(--ease), transform 0.14s var(--ease);
 }
@@ -631,20 +649,22 @@ a:hover {
 }
 
 .sidebar-game-tag {
+  min-width: 36px;
+  text-align: center;
   font-size: var(--fs-2xs);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--muted-soft);
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: var(--radius-xs);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
 .sidebar-game-btn:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--surface-subtle);
 }
 
 .sidebar-game-btn:hover .sidebar-game-dot {
@@ -655,16 +675,16 @@ a:hover {
 .sidebar-game-btn.active {
   color: var(--text);
   background: var(--sb-soft);
-  border-color: var(--sb-border);
+  border-color: transparent;
   font-weight: 600;
 }
 
 .sidebar-game-btn.active::before {
   content: '';
   position: absolute;
-  left: -1px;
-  top: 7px;
-  bottom: 7px;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
   width: 3px;
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
   background: var(--sb-accent);
@@ -677,8 +697,8 @@ a:hover {
 
 .sidebar-game-btn.active .sidebar-game-tag {
   color: var(--sb-accent);
-  border-color: var(--sb-border);
-  background: rgba(0, 0, 0, 0.22);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--sb-accent) 16%, transparent);
 }
 
 .sidebar-footer {
@@ -5624,7 +5644,84 @@ input[data-stat]::-webkit-outer-spin-button {
 }
 
 .dist-bar-fill.tier-dead {
-  background: color-mix(in srgb, var(--muted) 42%, transparent);
+  background: color-mix(in srgb, var(--muted) 36%, transparent);
+}
+
+/* Dense page hierarchy: hide duplicate saved rating in header on My Build tab */
+#view-character.is-mybuild-tab .char-hero-rating-slot {
+  display: none;
+}
+
+/* Coherent improvement summary line under Live Build Rating */
+.rank-growth-line {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.rank-growth-lbl {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* Collapsible Unused substats group in Relics & Substat Roll Map */
+.dist-unused-details {
+  margin-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+
+.dist-unused-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
+}
+
+.dist-unused-summary::-webkit-details-marker {
+  display: none;
+}
+
+.dist-unused-summary:hover {
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+}
+
+.dist-unused-caret {
+  transition: transform 0.16s var(--ease);
+}
+
+.dist-unused-details[open] .dist-unused-caret {
+  transform: rotate(180deg);
+}
+
+.dist-unused-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.dist-row.is-unused .dist-row-head {
+  opacity: 0.72;
+  font-size: var(--fs-xs);
+}
+
+.dist-row.is-unused .dist-bar-track {
+  height: 4px;
+  background: var(--surface-subtle);
 }
 
 .sub-tag-priority {

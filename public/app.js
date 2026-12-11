@@ -237,9 +237,11 @@ function getCachedEval(ch, build) {
 }
 
 function syncWorkspaceLayoutMode() {
-  const isDense = state.activeView === 'character' && (state.modalTab === 'mybuild' || state.modalTab === 'pieces');
+  const isChar = state.activeView === 'character';
+  const isDense = isChar && (state.modalTab === 'mybuild' || state.modalTab === 'pieces');
   $('.main-content')?.classList.toggle('is-wide-view', isDense);
   $('#updateBanner')?.classList.toggle('is-wide-view', isDense);
+  $('#view-character')?.classList.toggle('is-mybuild-tab', isChar && state.modalTab === 'mybuild');
 }
 
 function switchView(viewName) {
@@ -2002,11 +2004,11 @@ function buildPiecesTabHtml(ch) {
   const { summary, distribution, pieces, upgradePriorities } = pieceRes;
   const maxRolls = Math.max(1, ...distribution.map((d) => d.rolls));
 
-  const distRowsHtml = distribution.map((d) => {
+  const renderDistRow = (d, isUnused = false) => {
     const barPct = Math.round((d.rolls / maxRolls) * 100);
     const tagLabel = d.tier === 'priority' ? 'Priority' : d.tier === 'minor' ? 'Minor' : 'Unused';
     return `
-      <div class="dist-row">
+      <div class="dist-row${isUnused ? ' is-unused' : ''}">
         <div class="dist-row-head">
           <span class="dist-row-left">
             <strong>${esc(d.label)}</strong>
@@ -2022,7 +2024,27 @@ function buildPiecesTabHtml(ch) {
         </div>
       </div>
     `;
-  }).join('');
+  };
+
+  const usefulDist = distribution.filter((d) => d.tier !== 'dead');
+  const unusedDist = distribution.filter((d) => d.tier === 'dead');
+  const unusedRolls = unusedDist.reduce((sum, d) => sum + Number(d.rolls || 0), 0);
+
+  const unusedGroupHtml = unusedDist.length
+    ? `
+      <details class="dist-unused-details">
+        <summary class="dist-unused-summary">
+          <span>Other stats (${unusedDist.length}) · ${unusedRolls} wasted roll${unusedRolls === 1 ? '' : 's'}</span>
+          <span class="dist-unused-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="dist-unused-list">
+          ${unusedDist.map((d) => renderDistRow(d, true)).join('')}
+        </div>
+      </details>
+    `
+    : '';
+
+  const distRowsHtml = `${usefulDist.map((d) => renderDistRow(d, false)).join('')}${unusedGroupHtml}`;
 
   const upgradeListHtml = upgradePriorities.length
     ? `
@@ -3902,6 +3924,18 @@ function updateLiveEvaluation(ch) {
     return `<span class="rank-scale-step ${cls}" style="${idx === activeScaleIdx ? `--step-c:${rankColorVar}` : ''}">${g}</span>`;
   }).join('');
 
+  const weakStats = (ev.statComparisons || [])
+    .filter((sc) => sc.status === 'low' || sc.status === 'overcap' || sc.status === 'missing')
+    .map((sc) => sc.label);
+  const pieceEvalForSummary = Array.isArray(d.pieces) && d.pieces.length ? evaluatePieces(ch, d) : null;
+  const weakSlots = (pieceEvalForSummary?.upgradePriorities || []).slice(0, 3).map((p) => p.slotLabel);
+  const growthParts = [];
+  if (weakStats.length) growthParts.push(weakStats.join(', '));
+  if (weakSlots.length) growthParts.push(weakSlots.join(', '));
+  const growthSummaryHtml = growthParts.length
+    ? `<div class="rank-growth-line"><span class="rank-growth-lbl">Room to improve:</span> ${esc(growthParts.join(' · '))}</div>`
+    : '';
+
   panel.innerHTML = `
     <div class="rank-hero-modern" style="--rank-accent:${rankColorVar}">
       <div class="rank-ring-wrap">
@@ -3920,6 +3954,7 @@ function updateLiveEvaluation(ch) {
       <div class="rank-hero-meta">
         <div class="rank-eyebrow">Live Build Rating</div>
         <div class="rank-verdict">${esc(ev.rank.label)}</div>
+        ${growthSummaryHtml}
         <div class="rank-hero-badges">
           ${ev.breakdown.stats.bonus > 0 ? `<span class="badge badge-curated">+${ev.breakdown.stats.bonus} Excellence Bonus</span>` : ''}
           <span class="badge">Lv.${esc(d.level || 1)} · ${esc(ch.game === 'genshin' ? `C${d.constellation || 0}` : ch.game === 'hsr' ? `E${d.constellation || 0}` : `M${d.constellation || 0}`)}</span>
