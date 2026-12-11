@@ -119,6 +119,18 @@ function esc(str) {
     .replaceAll('"', '&quot;');
 }
 
+function parseDecimalInput(raw) {
+  const s = String(raw ?? '').trim().replace(/,/g, '.');
+  if (s === '') return '';
+  const n = Number(s);
+  return Number.isFinite(n) ? n : '';
+}
+
+function formatDecimalValue(val) {
+  if (val === '' || val === null || val === undefined) return '';
+  return String(val).replace(/,/g, '.');
+}
+
 function initials(name) {
   return String(name || '?')
     .split(/\s+/)
@@ -1882,7 +1894,7 @@ function buildPiecesTabHtml(ch) {
               `).join('')}
             </div>
           </div>
-          <input type="number" step="0.1" class="piece-edit-input" data-sub-val="${pIdx}:${sIdx}" value="${esc(s.value ?? 0)}" placeholder="Val" title="Total substat value${s.unit ? ` (${s.unit})` : ''}" />
+          <input type="text" inputmode="decimal" class="piece-edit-input" data-sub-val="${pIdx}:${sIdx}" value="${esc(formatDecimalValue(s.value ?? 0))}" placeholder="Val" title="Total substat value${s.unit ? ` (${s.unit})` : ''}" />
           <div class="roll-stepper" title="Number of rolls (1 = base roll, 2 = +1 upgrade, etc.)">
             <button type="button" class="roll-step-btn" data-roll-delta="${pIdx}:${sIdx}:-1">−</button>
             <span class="roll-step-val" data-roll-label="${pIdx}:${sIdx}">${Number(s.rolls || 1)}r</span>
@@ -1912,7 +1924,7 @@ function buildPiecesTabHtml(ch) {
 
           <div class="piece-edit-main">
             ${mainControl}
-            <input type="number" step="0.1" class="piece-edit-input" data-piece-mainval="${pIdx}" value="${esc(p.mainStat?.value ?? 0)}" placeholder="Main val" title="Main stat value" />
+            <input type="text" inputmode="decimal" class="piece-edit-input" data-piece-mainval="${pIdx}" value="${esc(formatDecimalValue(p.mainStat?.value ?? 0))}" placeholder="Main val" title="Main stat value" />
           </div>
 
           <div class="piece-sub-edit-list">${subRowsHtml}</div>
@@ -2171,16 +2183,26 @@ function wirePiecesEditorEvents(ch) {
       }
     } else if (t.dataset.pieceMainval !== undefined) {
       const p = state.draftBuild.pieces[Number(t.dataset.pieceMainval)];
-      if (p && p.mainStat) p.mainStat.value = Number(t.value || 0);
+      const parsed = parseDecimalInput(t.value);
+      if (p && p.mainStat) p.mainStat.value = parsed === '' ? 0 : parsed;
     } else if (t.dataset.subVal !== undefined) {
       const [pi, si] = t.dataset.subVal.split(':').map(Number);
       const sub = state.draftBuild.pieces[pi]?.substats?.[si];
       if (sub) {
-        sub.value = Number(t.value || 0);
+        const parsed = parseDecimalInput(t.value);
+        sub.value = parsed === '' ? 0 : parsed;
         refreshLiveMetrics();
       }
     }
   });
+
+  body.addEventListener('blur', (e) => {
+    const t = e.target;
+    if (t.dataset.pieceMainval !== undefined || t.dataset.subVal !== undefined) {
+      const parsed = parseDecimalInput(t.value);
+      t.value = parsed === '' ? '0' : formatDecimalValue(parsed);
+    }
+  }, true);
 
   // Custom dark pickers, roll stepper buttons, add/remove substats
   body.addEventListener('click', (e) => {
@@ -3019,7 +3041,7 @@ function buildEvaluatorTabHtml(ch) {
             : `<span class="stat-opt-badge">Optional</span>`}
         </div>
         <div class="stat-input-wrap">
-          <input type="number" step="0.1" data-stat="${f.key}" value="${esc(val)}" placeholder="${target ? target.ideal : '—'}" />
+          <input type="text" inputmode="decimal" data-stat="${f.key}" value="${esc(formatDecimalValue(val))}" placeholder="${target ? target.ideal : '—'}" />
           ${f.unit ? `<span class="stat-unit-suffix">${esc(f.unit)}</span>` : ''}
         </div>
       </div>
@@ -3200,7 +3222,7 @@ function wireEvaluatorEvents(ch) {
       d.mainStats[inp.dataset.mainstat] = inp.value;
     });
     $$('#buildEditorForm [data-stat]').forEach((inp) => {
-      d.stats[inp.dataset.stat] = inp.value === '' ? '' : Number(inp.value);
+      d.stats[inp.dataset.stat] = parseDecimalInput(inp.value);
     });
     refreshEquipThumbs();
     refreshQuickMainStatChips();
@@ -3208,6 +3230,13 @@ function wireEvaluatorEvents(ch) {
   };
 
   $('#buildEditorForm').addEventListener('input', syncDraft);
+  $('#buildEditorForm').addEventListener('blur', (e) => {
+    const inp = e.target;
+    if (inp?.dataset?.stat !== undefined) {
+      const parsed = parseDecimalInput(inp.value);
+      inp.value = parsed === '' ? '' : formatDecimalValue(parsed);
+    }
+  }, true);
 
   // Quick-pick main stat chips
   $('#buildEditorForm').addEventListener('click', (e) => {
