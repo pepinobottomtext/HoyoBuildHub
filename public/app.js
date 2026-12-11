@@ -3856,7 +3856,7 @@ async function generateBuildSummaryCardDataUrl(ch, build, ev) {
     ctx.fill();
     if (pPct > 0) {
       drawRoundedRectPath(ctx, bx, by, Math.max(8, bw * pPct), bh, 4);
-      ctx.fillStyle = pPct >= 0.9 ? '#4ade80' : pPct >= 0.65 ? '#38bdf8' : '#f59e0b';
+      ctx.fillStyle = pPct >= 0.9 ? '#22c55e' : pPct >= 0.65 ? '#eab308' : '#f43f5e';
       ctx.fill();
     }
 
@@ -3969,7 +3969,7 @@ async function generateBuildSummaryCardDataUrl(ch, build, ev) {
     const cellGap = 12;
     const cellW = (lw - 32 - (cols - 1) * cellGap) / cols;
     const cellH = comps.length > 3 ? 72 : 146;
-    const statusCol = { ideal: '#4ade80', good: '#38bdf8', low: '#f59e0b', overcap: '#c084fc', missing: '#64748b' };
+    const statusCol = { ideal: '#22c55e', good: '#eab308', low: '#f43f5e', overcap: '#fb923c', missing: '#64748b' };
 
     comps.slice(0, 6).forEach((sc, idx) => {
       const col = idx % cols;
@@ -4187,15 +4187,38 @@ function updateLiveEvaluation(ch) {
 
     ${ev.statComparisons.length ? `
       <div class="rank-section">
-        <div class="rank-section-title">Stats vs Endgame Targets</div>
+        <div class="rank-section-head">
+          <div class="rank-section-title">Stats vs Endgame Targets</div>
+          ${!isUnrated ? `
+            <div class="stat-legend" aria-label="Stat bar legend">
+              <span class="stat-legend-item" title="Below recommended minimum"><span class="stat-legend-dot is-low"></span>Low</span>
+              <span class="stat-legend-item" title="Inside recommended min–ideal range"><span class="stat-legend-dot is-good"></span>Good</span>
+              <span class="stat-legend-item" title="Meets or exceeds ideal target"><span class="stat-legend-dot is-ideal"></span>Ideal</span>
+              ${ev.statComparisons.some((sc) => sc.status === 'overcap') ? `<span class="stat-legend-item" title="Above effective stat cap"><span class="stat-legend-dot is-overcap"></span>Overcap</span>` : ''}
+              ${ev.statComparisons.some((sc) => sc.min > 0 && sc.ideal > sc.min) ? `<span class="stat-legend-item" title="Vertical tick marks the minimum recommended threshold"><span class="stat-legend-tick"></span>Min</span>` : ''}
+            </div>
+          ` : ''}
+        </div>
         <div class="target-compare-list">
           ${ev.statComparisons.map((sc) => {
-            const minMarkerPct = sc.ideal > 0 ? Math.min(92, Math.max(8, Math.round((sc.min / sc.ideal) * 100))) : 0;
+            const hasRange = sc.min > 0 && sc.ideal > sc.min;
+            const minMarkerPct = hasRange ? Math.min(92, Math.max(8, Math.round((sc.min / sc.ideal) * 100))) : 0;
             const effStatus = isUnrated ? 'missing' : sc.status;
             const badgeText = isUnrated ? 'Not set' : (statusLabels[sc.status] || sc.status);
+            const statusTooltip = isUnrated
+              ? 'Enter this stat to evaluate'
+              : sc.status === 'ideal'
+                ? `Meets or exceeds ideal target (${sc.ideal}${sc.unit})`
+                : sc.status === 'good'
+                  ? `Within recommended range (${sc.min}–${sc.ideal}${sc.unit})`
+                  : sc.status === 'low'
+                    ? `Below minimum target (${sc.min}${sc.unit})`
+                    : sc.status === 'overcap'
+                      ? 'Exceeds effective cap — excess rolls may be wasted'
+                      : 'Stat not entered yet';
             const deltaVal = !isUnrated && sc.actual !== null && Number.isFinite(sc.actual) ? Math.round((sc.actual - sc.ideal) * 10) / 10 : null;
             const deltaStr = deltaVal !== null && deltaVal !== 0
-              ? `<span class="target-delta st-${esc(sc.status)}">${deltaVal > 0 ? '+' : ''}${deltaVal}${esc(sc.unit)}</span>`
+              ? `<span class="target-delta st-${esc(sc.status)}" title="Difference vs ideal target (${sc.ideal}${esc(sc.unit)})">${deltaVal > 0 ? '+' : ''}${deltaVal}${esc(sc.unit)}</span>`
               : '';
             const barPct = isUnrated ? 0 : Math.min(100, sc.pct);
             return `
@@ -4203,15 +4226,15 @@ function updateLiveEvaluation(ch) {
                 <div class="target-compare-head">
                   <span class="target-compare-name">
                     ${esc(sc.label)}
-                    <span class="stat-status-pill st-${esc(effStatus)}">${esc(badgeText)}</span>
+                    <span class="stat-status-pill st-${esc(effStatus)}" title="${esc(statusTooltip)}">${esc(badgeText)}</span>
                   </span>
                   <span class="target-compare-vals">
                     <strong>${!isUnrated && sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
-                    <span class="muted"> / ${sc.min}–${sc.ideal}${esc(sc.unit)}</span>
+                    <span class="muted"> / ${hasRange ? `${sc.min}–${sc.ideal}` : sc.ideal}${esc(sc.unit)}</span>
                     ${deltaStr}
                   </span>
                 </div>
-                <div class="bar-track target-track">
+                <div class="bar-track target-track" title="${esc(statusTooltip)}">
                   <div class="bar-fill status-${esc(effStatus)} dyn-w" style="--pct:${barPct}%"></div>
                   ${minMarkerPct ? `<span class="target-min-tick dyn-left" style="--left:${minMarkerPct}%" title="Minimum recommended: ${sc.min}${esc(sc.unit)}"></span>` : ''}
                 </div>

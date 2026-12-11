@@ -12,6 +12,7 @@ All notable changes to **HoYo Build Hub** are documented in this file.
 - **Consistent Icons & Expanded Offline Font Subset:** Introduced a reusable Lucide-style inline SVG `icon(name)` helper for UI arrows, external links, checkmarks, stars, and close icons; rebuilt `public/fonts/Inter-Variable.woff2` with `pyftsubset` to natively include `★`, `→`, `↗`, `✓`, `·`, `–`, `—`, and `≤` while preserving the variable `wght` axis.
 - **Favorites Polish:** Unified empty `—` KPI alignment across *Account Average* and *Highest Ranked* via `.kpi-value-empty`, replaced the `⌕` glyph with the Lucide search SVG, moved unrated row hints left-aligned under role/element as `"No build yet"`, and applied the neutral `.badge-unrated` style.
 - **100% Tokenized Transparencies:** Replaced all hardcoded `rgba(...)` transparencies outside `:root` with semantic design tokens and `color-mix(in srgb, ...)` — including theme-reactive `body` radial gradients using `--theme-accent` and `--theme-accent-2` (`0` remaining `rgba(` outside `:root`).
+- **Intuitive Traffic-Light Stat Bars:** Replaced confusing blue/amber/purple stat status colors in *My Build & Ranking* (and PNG Build Card export) with a theme-independent traffic-light scale across all 3 games: **Red** (`Low` / `< min`), **Yellow** (`Good` / `min–ideal`), **Green** (`Ideal` / `≥ ideal`), and **Striped Amber** (`Overcap`), complete with a compact legend (`Low · Good · Ideal · Min`) and sharper `Min` threshold tick.
 
 ## [1.3.0] - 2026-12-11
 

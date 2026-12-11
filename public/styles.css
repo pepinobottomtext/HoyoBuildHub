@@ -89,6 +89,18 @@
   --star-soft: color-mix(in srgb, var(--star) 14%, transparent);
   --star-border: color-mix(in srgb, var(--star) 38%, transparent);
 
+  /* Build Stat Bar Traffic-Light Scale (theme-independent across HSR / ZZZ / Genshin) */
+  --stat-ideal: #22c55e;
+  --stat-ideal-soft: color-mix(in srgb, var(--stat-ideal) 14%, transparent);
+  --stat-good: #eab308;
+  --stat-good-text: #facc15;
+  --stat-good-soft: color-mix(in srgb, var(--stat-good) 16%, transparent);
+  --stat-low: #f43f5e;
+  --stat-low-text: #fb7185;
+  --stat-low-soft: color-mix(in srgb, var(--stat-low) 15%, transparent);
+  --stat-overcap: #fb923c;
+  --stat-overcap-soft: color-mix(in srgb, var(--stat-overcap) 16%, transparent);
+
   /* Grade Progression Scale (B -> SSS+: cold/neutral -> warm/brilliant) */
   --grade-b: #94a3b8;
   --grade-bplus: #7b9cc6;
@@ -4724,19 +4736,19 @@ input[data-stat]::-webkit-outer-spin-button {
 }
 
 .stat-input-card.is-scored.st-ideal {
-  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  border-color: color-mix(in srgb, var(--stat-ideal) 55%, transparent);
 }
 
 .stat-input-card.is-scored.st-good {
-  border-color: color-mix(in srgb, var(--info) 52%, transparent);
+  border-color: color-mix(in srgb, var(--stat-good) 55%, transparent);
 }
 
 .stat-input-card.is-scored.st-low {
-  border-color: color-mix(in srgb, var(--warning) 50%, transparent);
+  border-color: color-mix(in srgb, var(--stat-low) 58%, transparent);
 }
 
 .stat-input-card.is-scored.st-overcap {
-  border-color: color-mix(in srgb, var(--hsr) 55%, transparent);
+  border-color: color-mix(in srgb, var(--stat-overcap) 58%, transparent);
 }
 
 .stat-input-card:focus-within {
@@ -4964,20 +4976,24 @@ input[data-stat]::-webkit-outer-spin-button {
 
 .target-delta.st-ideal,
 .target-delta.pos {
-  background: var(--success-soft);
-  color: var(--success);
+  background: var(--stat-ideal-soft);
+  color: var(--stat-ideal);
 }
 
 .target-delta.st-good {
-  background: var(--info-soft);
-  color: var(--info);
+  background: var(--stat-good-soft);
+  color: var(--stat-good-text);
 }
 
 .target-delta.st-low,
-.target-delta.st-overcap,
 .target-delta.neg {
-  background: var(--warning-soft);
-  color: var(--warning);
+  background: var(--stat-low-soft);
+  color: var(--stat-low-text);
+}
+
+.target-delta.st-overcap {
+  background: var(--stat-overcap-soft);
+  color: var(--stat-overcap);
 }
 
 .target-delta.st-missing {
@@ -5251,10 +5267,54 @@ input[data-stat]::-webkit-outer-spin-button {
   white-space: nowrap;
 }
 
-.stat-status-pill.st-ideal { background: var(--success-soft); color: var(--success); }
-.stat-status-pill.st-good { background: var(--info-soft); color: var(--info); }
-.stat-status-pill.st-low { background: var(--warning-soft); color: var(--warning); }
-.stat-status-pill.st-overcap { background: var(--warning-soft); color: var(--warning); }
+.rank-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.stat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.stat-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.stat-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.stat-legend-dot.is-low { background: var(--stat-low); }
+.stat-legend-dot.is-good { background: var(--stat-good); }
+.stat-legend-dot.is-ideal { background: var(--stat-ideal); }
+.stat-legend-dot.is-overcap { background: var(--stat-overcap); }
+
+.stat-legend-tick {
+  width: 2px;
+  height: 9px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text) 75%, transparent);
+  flex-shrink: 0;
+}
+
+.stat-status-pill.st-ideal { background: var(--stat-ideal-soft); color: var(--stat-ideal); }
+.stat-status-pill.st-good { background: var(--stat-good-soft); color: var(--stat-good-text); }
+.stat-status-pill.st-low { background: var(--stat-low-soft); color: var(--stat-low-text); }
+.stat-status-pill.st-overcap { background: var(--stat-overcap-soft); color: var(--stat-overcap); }
 .stat-status-pill.st-missing { background: var(--surface-pill); color: var(--muted); }
 
 .target-track {
@@ -5272,7 +5332,8 @@ input[data-stat]::-webkit-outer-spin-button {
   top: -2px;
   bottom: -2px;
   width: 2px;
-  background: color-mix(in srgb, var(--text) 65%, transparent);
+  background: color-mix(in srgb, var(--white) 85%, transparent);
+  box-shadow: 0 0 0 1px var(--bg-deep);
   border-radius: var(--radius-xs);
   pointer-events: none;
 }
@@ -5330,10 +5391,16 @@ input[data-stat]::-webkit-outer-spin-button {
   transition: width 0.2s var(--ease);
 }
 
-.bar-fill.status-ideal { background: var(--success); }
-.bar-fill.status-good { background: var(--info); }
-.bar-fill.status-low { background: var(--warning); }
-.bar-fill.status-overcap { background: var(--warning); }
+.bar-fill.status-ideal { background: var(--stat-ideal); }
+.bar-fill.status-good { background: var(--stat-good); }
+.bar-fill.status-low { background: var(--stat-low); }
+.bar-fill.status-overcap {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--stat-overcap) 0 6px,
+    color-mix(in srgb, var(--stat-overcap) 68%, var(--bg-deep)) 6px 12px
+  );
+}
 .bar-fill.status-missing { background: var(--muted-soft); }
 
 .suggestion-list {
