@@ -861,6 +861,27 @@ function renderHomeLower(precomputedRated = null) {
   const hasAnyRated = ratedEntries.length > 0;
   const hasVisibleRated = visibleRated.length > 0;
 
+  // Featured meta roster used when the user has no rated builds yet
+  const featuredChars = !hasAnyRated
+    ? [
+        'hsr-acheron',
+        'hsr-castorice',
+        'zzz-miyabi',
+        'zzz-astra-yao',
+        'gi-arlecchino',
+        'gi-neuvillette'
+      ]
+        .map((id) => state.characters.find((c) => c.id === id))
+        .filter(Boolean)
+    : [];
+  const featuredCounts = { all: featuredChars.length, hsr: 0, zzz: 0, genshin: 0 };
+  for (const ch of featuredChars) {
+    if (featuredCounts[ch.game] !== undefined) featuredCounts[ch.game]++;
+  }
+  const visibleFeatured = ratedGame === 'all'
+    ? featuredChars
+    : featuredChars.filter((ch) => ch.game === ratedGame);
+
   const tierCounts = { sss: 0, ss: 0, s: 0, other: 0 };
   for (const e of visibleRated) {
     const g = e.evalRes.rank.grade;
@@ -891,9 +912,11 @@ function renderHomeLower(precomputedRated = null) {
     ? (gameMetaForRated
         ? `${visibleRated.length} rated in ${gameMetaForRated.name} · Avg ${visibleAvgRank.grade} (${visibleAvgScore})`
         : `${totalBuilt} rated across all games`)
-    : (gameMetaForRated
-        ? `No rated builds in ${gameMetaForRated.name} yet`
-        : 'Click any character to inspect their guide');
+    : hasAnyRated
+      ? `No rated builds in ${gameMetaForRated?.name || ratedGame} yet`
+      : (gameMetaForRated
+          ? `${visibleFeatured.length} featured in ${gameMetaForRated.name} · Click any character to inspect their guide`
+          : 'Click any character to inspect their guide');
 
   let spotlightBodyHtml = '';
   if (hasVisibleRated) {
@@ -933,44 +956,36 @@ function renderHomeLower(precomputedRated = null) {
       </div>
     `;
   } else {
-    const fallbackIds = ratedGame === 'genshin'
-      ? ['gi-arlecchino', 'gi-furina', 'gi-mavuika', 'gi-neuvillette']
-      : ratedGame === 'hsr'
-        ? ['hsr-acheron', 'hsr-castorice', 'hsr-the-herta', 'hsr-feixiao']
-        : ratedGame === 'zzz'
-          ? ['zzz-miyabi', 'zzz-sunbringer', 'zzz-astra-yao', 'zzz-jane-doe']
-          : ['gi-arlecchino', 'hsr-acheron', 'zzz-miyabi', 'gi-neuvillette'];
-    const cards = fallbackIds
-      .map((id) => state.characters.find((c) => c.id === id))
-      .filter(Boolean)
-      .map((ch) => {
-        const gm = GAME_META[ch.game];
-        const bisWep = ch.build?.weapons?.[0]?.name || '';
-        return `
-          <button type="button" class="home-spot-card" data-open-guide="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
-            ${avatarHtml(ch, 44)}
-            <div class="home-spot-info">
-              <div class="home-spot-top">
-                <strong class="home-spot-name">${esc(ch.name)}</strong>
-                <span class="home-spot-game">${esc(gm.shortName)}</span>
-              </div>
-              <div class="home-spot-gear">
-                ${bisWep ? renderWeaponThumbHtml(ch.game, bisWep, 'xs') : ''}
-                <span>${esc(bisWep || ch.role || '')}</span>
-              </div>
+    const cards = visibleFeatured.map((ch) => {
+      const gm = GAME_META[ch.game];
+      const bisWep = ch.build?.weapons?.[0]?.name || '';
+      return `
+        <button type="button" class="home-spot-card" data-open-guide="${esc(ch.id)}" style="--game-accent:${getGameAccent(ch.game)}">
+          ${avatarHtml(ch, 44)}
+          <div class="home-spot-info">
+            <div class="home-spot-top">
+              <strong class="home-spot-name">${esc(ch.name)}</strong>
+              <span class="home-spot-game">${esc(gm.shortName)}</span>
             </div>
-            <div class="home-spot-rank">
-              <span class="badge badge-tier">${esc(ch.metaTier || 'Meta')}</span>
+            <div class="home-spot-gear">
+              ${bisWep ? renderWeaponThumbHtml(ch.game, bisWep, 'xs') : ''}
+              <span>${esc(bisWep || ch.role || '')}</span>
             </div>
-          </button>
-        `;
-      }).join('');
+          </div>
+          <div class="home-spot-rank">
+            <span class="badge badge-tier">${esc(ch.metaTier || 'Meta')}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
     spotlightBodyHtml = `<div class="home-spot-grid">${cards}</div>`;
   }
 
   const favBtnLabel = gameMetaForRated
     ? `View ${gameMetaForRated.shortName} in Favorites (${visibleRated.length}) →`
     : `View all Favorites (${totalFavs}) →`;
+
+  const spotlightPillCounts = hasAnyRated ? ratedCounts : featuredCounts;
 
   $('#homeQuickStrip').innerHTML = `
     ${recentStripHtml}
@@ -986,7 +1001,7 @@ function renderHomeLower(precomputedRated = null) {
       </div>
 
       <div class="home-panel-toolbar">
-        ${renderHomeGamePillsHtml('data-home-rated-game', ratedGame, ratedCounts)}
+        ${renderHomeGamePillsHtml('data-home-rated-game', ratedGame, spotlightPillCounts)}
         ${tierPillsHtml}
       </div>
 
