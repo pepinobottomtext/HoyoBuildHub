@@ -2130,6 +2130,13 @@ input, select, textarea {
   transition: border-color 0.15s ease;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: color-mix(in srgb, var(--muted) 55%, transparent);
+  font-style: normal;
+  opacity: 1;
+}
+
 select option {
   background-color: var(--bg-elev);
   color: var(--text);

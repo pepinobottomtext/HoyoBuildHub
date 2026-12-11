@@ -1980,7 +1980,7 @@ function buildPiecesTabHtml(ch) {
               `).join('')}
             </div>
           </div>
-          <input type="text" inputmode="decimal" class="piece-edit-input" data-sub-val="${pIdx}:${sIdx}" value="${esc(formatDecimalValue(s.value ?? 0))}" placeholder="Val" title="Total substat value${s.unit ? ` (${s.unit})` : ''}" />
+          <input type="text" inputmode="decimal" class="piece-edit-input" data-sub-val="${pIdx}:${sIdx}" value="${esc(formatDecimalValue(s.value ?? 0))}" placeholder="e.g. 12.4" title="Total substat value${s.unit ? ` (${s.unit})` : ''}" />
           <div class="roll-stepper" title="Number of rolls (1 = base roll, 2 = +1 upgrade, etc.)">
             <button type="button" class="roll-step-btn" data-roll-delta="${pIdx}:${sIdx}:-1">−</button>
             <span class="roll-step-val" data-roll-label="${pIdx}:${sIdx}">${Number(s.rolls || 1)}r</span>
@@ -2005,12 +2005,12 @@ function buildPiecesTabHtml(ch) {
 
           <div class="piece-edit-top">
             <input type="text" class="piece-edit-input" list="dl-piece-sets" data-piece-set="${pIdx}" value="${esc(p.setName || '')}" placeholder="Set name..." />
-            <input type="number" min="0" max="${schema.maxLevel}" class="piece-edit-input" data-piece-lv="${pIdx}" value="${esc(p.level ?? schema.maxLevel)}" title="Piece level (+0 to +${schema.maxLevel})" />
+            <input type="number" min="0" max="${schema.maxLevel}" class="piece-edit-input" data-piece-lv="${pIdx}" value="${esc(p.level ?? schema.maxLevel)}" placeholder="e.g. ${schema.maxLevel}" title="Piece level (+0 to +${schema.maxLevel})" />
           </div>
 
           <div class="piece-edit-main">
             ${mainControl}
-            <input type="text" inputmode="decimal" class="piece-edit-input" data-piece-mainval="${pIdx}" value="${esc(formatDecimalValue(p.mainStat?.value ?? 0))}" placeholder="Main val" title="Main stat value" />
+            <input type="text" inputmode="decimal" class="piece-edit-input" data-piece-mainval="${pIdx}" value="${esc(formatDecimalValue(p.mainStat?.value ?? 0))}" placeholder="e.g. 46.6" title="Main stat value" />
           </div>
 
           <div class="piece-sub-edit-list">${subRowsHtml}</div>
@@ -3134,9 +3134,27 @@ function buildEvaluatorTabHtml(ch) {
   const scoredFields = gm.statFields.filter((f) => targetMap.has(f.key));
   const optionalFields = gm.statFields.filter((f) => !targetMap.has(f.key));
 
+  const OPTIONAL_STAT_EXAMPLES = {
+    hp: '12000',
+    atk: '2000',
+    def: '900',
+    spd: '134',
+    critRate: '70',
+    critDmg: '160',
+    em: '180',
+    er: '140',
+    energyRegen: '119.4',
+    breakEffect: '150',
+    effectHitRate: '67',
+    impact: '140',
+    anomalyProficiency: '300',
+    anomalyMastery: '150'
+  };
+
   const renderStatCard = (f, isScored) => {
     const target = targetMap.get(f.key);
     const val = d.stats[f.key] ?? '';
+    const sampleVal = target ? target.ideal : (OPTIONAL_STAT_EXAMPLES[f.key] || '0');
     return `
       <div class="stat-input-card ${isScored ? 'is-scored' : 'is-optional'}" data-stat-card="${esc(f.key)}">
         <div class="stat-input-top">
@@ -3146,7 +3164,7 @@ function buildEvaluatorTabHtml(ch) {
             : `<span class="stat-opt-badge">Optional</span>`}
         </div>
         <div class="stat-input-wrap">
-          <input type="text" inputmode="decimal" data-stat="${f.key}" value="${esc(formatDecimalValue(val))}" placeholder="${target ? target.ideal : '—'}" />
+          <input type="text" inputmode="decimal" data-stat="${f.key}" value="${esc(formatDecimalValue(val))}" placeholder="e.g. ${esc(sampleVal)}" />
           ${f.unit ? `<span class="stat-unit-suffix">${esc(f.unit)}</span>` : ''}
         </div>
       </div>
@@ -3199,15 +3217,15 @@ function buildEvaluatorTabHtml(ch) {
             <div class="prog-mini-row">
               <label class="prog-pill">
                 <span>Lv.</span>
-                <input type="number" id="edLevel" value="${esc(d.level)}" min="1" max="90" />
+                <input type="number" id="edLevel" value="${esc(d.level)}" min="1" max="90" placeholder="e.g. ${ch.game === 'zzz' ? '60' : ch.game === 'hsr' ? '80' : '90'}" />
               </label>
               <label class="prog-pill" title="${esc(gm.constellationLabel)}">
                 <span>${esc(ch.game === 'genshin' ? 'C' : ch.game === 'hsr' ? 'E' : 'M')}</span>
-                <input type="number" id="edConstellation" value="${esc(d.constellation)}" min="0" max="6" />
+                <input type="number" id="edConstellation" value="${esc(d.constellation)}" min="0" max="6" placeholder="e.g. 0" />
               </label>
               <label class="prog-pill" title="${esc(gm.refinementLabel)}">
                 <span>${esc(ch.game === 'genshin' ? 'R' : ch.game === 'hsr' ? 'S' : 'O')}</span>
-                <input type="number" id="edRefinement" value="${esc(d.refinement)}" min="1" max="5" />
+                <input type="number" id="edRefinement" value="${esc(d.refinement)}" min="1" max="5" placeholder="e.g. 1" />
               </label>
             </div>
           </div>
