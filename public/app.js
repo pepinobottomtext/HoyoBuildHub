@@ -155,6 +155,21 @@ function resolveGradeColor(grade) {
   return val || '#94a3b8';
 }
 
+function formatBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  if (n < 1024) return `${Math.round(n)} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function formatAppVersion(ver) {
+  const v = String(ver || '').trim().replace(/^v/i, '');
+  if (!v || /^0+(\.0+)*$/.test(v)) return 'dev build';
+  return `v${v}`;
+}
+
 function initials(name) {
   return String(name || '?')
     .split(/\s+/)
@@ -175,16 +190,17 @@ function proxyImgUrl(url) {
 
 function avatarHtml(ch, size = 48) {
   const mono = esc(initials(ch.name));
-  const style = size !== 48 ? `style="width:${size}px;height:${size}px"` : '';
+  const szCls = size !== 48 ? ' avatar-sized' : '';
+  const style = size !== 48 ? `style="--sz:${size}px"` : '';
   if (ch.icon) {
     return `
-      <div class="char-avatar rarity-${ch.rarity || 5}" ${style}>
+      <div class="char-avatar rarity-${ch.rarity || 5}${szCls}" ${style}>
         <span class="char-avatar-fb">${mono}</span>
         <img src="${esc(proxyImgUrl(ch.icon))}" alt="${esc(ch.name)}" width="${size}" height="${size}" decoding="async" onload="this.previousElementSibling?.remove()" onerror="this.remove()" />
       </div>
     `;
   }
-  return `<div class="char-avatar rarity-${ch.rarity || 5}" ${style}><span class="char-avatar-fb">${mono}</span></div>`;
+  return `<div class="char-avatar rarity-${ch.rarity || 5}${szCls}" ${style}><span class="char-avatar-fb">${mono}</span></div>`;
 }
 
 function showToast(msg) {
@@ -655,7 +671,7 @@ function renderHome() {
       <span class="hero-metric-pill"><strong>${totalChars}</strong> Roster Units</span>
       <span class="hero-metric-pill"><strong>${totalFavs}</strong> Favorites</span>
       <span class="hero-metric-pill"><strong>${totalBuilt}</strong> Rated Builds</span>
-      ${avgRank ? `<span class="hero-metric-pill hero-metric-rank" style="--metric-color:${gradeColor(avgRank.grade)}">Avg <strong style="color:${gradeColor(avgRank.grade)}">${avgRank.grade}</strong> · ${avgScore}</span>` : ''}
+      ${avgRank ? `<span class="hero-metric-pill hero-metric-rank" style="--metric-color:${gradeColor(avgRank.grade)}">Avg <strong class="grade-color" style="--grade-c:${gradeColor(avgRank.grade)}">${avgRank.grade}</strong> · ${avgScore}</span>` : ''}
     `;
   }
 
@@ -701,7 +717,7 @@ function renderHome() {
           <img class="hub-banner-img" src="${esc(info.banner)}" alt="${esc(gm.name)}" decoding="async" />
           <div class="hub-banner-overlay"></div>
           <span class="hub-badge">✦ ${esc(info.tag)}</span>
-          ${gameAvgRank ? `<span class="hub-avg-pill" title="Average rating across ${gameRated.length} built ${esc(gm.shortName)} units">Avg <strong style="color:${gradeColor(gameAvgRank.grade)}">${gameAvgRank.grade}</strong></span>` : ''}
+          ${gameAvgRank ? `<span class="hub-avg-pill" title="Average rating across ${gameRated.length} built ${esc(gm.shortName)} units">Avg <strong class="grade-color" style="--grade-c:${gradeColor(gameAvgRank.grade)}">${gameAvgRank.grade}</strong></span>` : ''}
           <div class="hub-roster-strip">${avatarStripHtml}</div>
         </div>
 
@@ -794,7 +810,7 @@ function renderHomeLower(precomputedRated = null) {
           <div class="home-panel-title">
             <span class="eval-sec-dot dot-accent"></span>
             <strong>Recently Viewed</strong>
-            <span class="muted" style="font-size:0.77rem">${recentGame === 'all' ? 'Jump right back where you left off' : `${filteredRecent.length} in ${GAME_META[recentGame]?.name || recentGame}`}</span>
+            <span class="muted u-text-xs">${recentGame === 'all' ? 'Jump right back where you left off' : `${filteredRecent.length} in ${GAME_META[recentGame]?.name || recentGame}`}</span>
           </div>
           <div class="home-panel-head-right">
             ${renderHomeGamePillsHtml('data-home-recent-game', recentGame, recentCounts)}
@@ -814,7 +830,7 @@ function renderHomeLower(precomputedRated = null) {
                     <strong>${esc(ch.name)}</strong>
                     <span>${esc(gm.shortName)} · ${esc(ch.element)}</span>
                   </span>
-                  ${ev ? `<span class="home-recent-grade" style="color:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : ''}
+                  ${ev ? `<span class="home-recent-grade grade-color" style="--grade-c:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : ''}
                 </button>
               `;
             }).join('')}
@@ -860,10 +876,10 @@ function renderHomeLower(precomputedRated = null) {
   const tierPillsHtml = hasVisibleRated
     ? `
       <div class="home-tier-summary">
-        ${tierCounts.sss ? `<span class="tier-mini-pill" style="--tier-c:var(--grade-sssplus)"><strong>${tierCounts.sss}</strong> SSS / SSS+</span>` : ''}
-        ${tierCounts.ss ? `<span class="tier-mini-pill" style="--tier-c:var(--grade-ssplus)"><strong>${tierCounts.ss}</strong> SS / SS+</span>` : ''}
-        ${tierCounts.s ? `<span class="tier-mini-pill" style="--tier-c:var(--grade-s)"><strong>${tierCounts.s}</strong> S / S+</span>` : ''}
-        ${tierCounts.other ? `<span class="tier-mini-pill" style="--tier-c:var(--grade-b)"><strong>${tierCounts.other}</strong> ≤ A+</span>` : ''}
+        ${tierCounts.sss ? `<span class="tier-mini-pill tier-sss"><strong>${tierCounts.sss}</strong> SSS / SSS+</span>` : ''}
+        ${tierCounts.ss ? `<span class="tier-mini-pill tier-ss"><strong>${tierCounts.ss}</strong> SS / SS+</span>` : ''}
+        ${tierCounts.s ? `<span class="tier-mini-pill tier-s"><strong>${tierCounts.s}</strong> S / S+</span>` : ''}
+        ${tierCounts.other ? `<span class="tier-mini-pill tier-other"><strong>${tierCounts.other}</strong> ≤ A+</span>` : ''}
       </div>
     `
     : '';
@@ -896,9 +912,9 @@ function renderHomeLower(precomputedRated = null) {
             </div>
           </div>
           <div class="home-spot-rank">
-            <span class="home-spot-grade" style="color:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade}</span>
+            <span class="home-spot-grade grade-color" style="--grade-c:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade}</span>
             <span class="home-spot-score">${evalRes.score}</span>
-            <span class="home-spot-minibar" aria-hidden="true"><span style="width:${barPct}%;background:${gradeColor(evalRes.rank.grade)}"></span></span>
+            <span class="home-spot-minibar" aria-hidden="true"><span class="dyn-w grade-bg" style="--pct:${barPct}%;--grade-c:${gradeColor(evalRes.rank.grade)}"></span></span>
           </div>
         </button>
       `;
@@ -962,7 +978,7 @@ function renderHomeLower(precomputedRated = null) {
         <div class="home-panel-title">
           <span class="eval-sec-dot dot-gold"></span>
           <strong>${hasAnyRated ? 'Saved Builds Summary & Top Rated' : 'Featured Meta Characters'}</strong>
-          <span class="muted" style="font-size:0.78rem">${esc(ratedSubtitle)}</span>
+          <span class="muted u-text-xs">${esc(ratedSubtitle)}</span>
         </div>
         ${hasAnyRated ? `<button type="button" class="home-link-btn" id="homeOpenFavFilteredBtn">${esc(favBtnLabel)}</button>` : ''}
       </div>
@@ -1081,7 +1097,7 @@ function renderHomeSearchResults(query) {
           <strong>${esc(ch.name)}</strong>
           <span class="muted">${esc(gm.shortName)} · ${esc(ch.element)}${ch.role ? ` · ${esc(ch.role)}` : ''}</span>
         </div>
-        ${ev ? `<span class="rank-pill" style="color:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : `<span class="muted">Guide ↗</span>`}
+        ${ev ? `<span class="rank-pill grade-color" style="--grade-c:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : `<span class="muted">Guide ↗</span>`}
       </button>
     `;
   }).join('');
@@ -1129,12 +1145,12 @@ function renderCatalog() {
   const headerEl = $('#catalogHeader');
   headerEl.style.setProperty('--game-accent', getGameAccent(gameId));
   headerEl.innerHTML = `
-    ${themeInfo?.banner ? `<div class="catalog-header-bg" style="background-image:url('${esc(themeInfo.banner)}')" aria-hidden="true"></div>` : ''}
+    ${themeInfo?.banner ? `<div class="catalog-header-bg banner-bg" style="--banner-url:url('${esc(themeInfo.banner)}')" aria-hidden="true"></div>` : ''}
     <div class="catalog-header-left">
       <button type="button" class="btn btn-secondary btn-sm" id="backToGamesBtn">← Switch Game</button>
       <div>
         <h2>${esc(gm.name)}</h2>
-        <div class="muted" style="margin:0;font-size:0.82rem">${gameChars.length} characters · ${ratedInGame} rated builds</div>
+        <div class="muted u-m0 u-text-sm">${gameChars.length} characters · ${ratedInGame} rated builds</div>
       </div>
     </div>
     <div class="game-filters" id="quickGameSwitch">
@@ -1187,9 +1203,9 @@ function renderCatalog() {
   const grid = $('#catalogGrid');
   if (!filtered.length) {
     grid.innerHTML = `
-      <div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-state u-span-all">
         No characters match the current filters.<br/>
-        <button type="button" class="btn btn-secondary btn-sm" id="resetCatalogFiltersBtn" style="margin-top:10px">Reset Filters</button>
+        <button type="button" class="btn btn-secondary btn-sm u-mt-3" id="resetCatalogFiltersBtn">Reset Filters</button>
       </div>`;
     $('#resetCatalogFiltersBtn')?.addEventListener('click', () => openGameCatalog(gameId));
     return;
@@ -1207,7 +1223,7 @@ function renderCatalog() {
         <div class="card-top">
           <div class="char-identity">
             ${avatarHtml(ch, 48)}
-            <div style="min-width:0">
+            <div class="u-minw0">
               <h3 class="char-title">${esc(ch.name)}</h3>
               <p class="char-role">${esc(ch.role || '')}</p>
             </div>
@@ -1234,14 +1250,14 @@ function renderCatalog() {
                  ${bisSet ? renderSetThumbHtml(ch.game, bisSet, 'xs') : ''}
                  <span><strong>Set:</strong> ${esc(bisSet || 'See guide')}</span>
                </div>`
-            : `<div class="muted" style="margin:0">No verified build synced yet · Open Prydwen.gg or add custom guide</div>`
+            : `<div class="muted u-m0">No verified build synced yet · Open Prydwen.gg or add custom guide</div>`
           }
         </div>
 
         <div class="card-footer">
           ${evalRes
-            ? `<span class="rank-chip" style="color:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</span>`
-            : `<span class="muted" style="font-size:0.78rem;margin:0">No saved build</span>`
+            ? `<span class="rank-chip grade-color" style="--grade-c:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</span>`
+            : `<span class="muted u-text-xs u-m0">No saved build</span>`
           }
           <button class="btn btn-secondary btn-sm" data-open-build="${esc(ch.id)}">
             ${evalRes ? 'Rate / Edit' : 'Add Build'}
@@ -1283,14 +1299,14 @@ function renderFavorites() {
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Account Average</div>
-      <div class="kpi-value" style="color:${avgRank ? gradeColor(avgRank.grade) : 'var(--muted)'}">
+      <div class="kpi-value grade-color" style="--grade-c:${avgRank ? gradeColor(avgRank.grade) : 'var(--muted)'}">
         ${avgRank ? `${avgRank.grade} (${avgScore})` : '—'}
       </div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Highest Ranked</div>
       <div class="kpi-value kpi-value-sm">
-        ${topBuilt ? `${esc(topBuilt.ch.name)} <span style="color:${gradeColor(topBuilt.evalRes.rank.grade)}">(${topBuilt.evalRes.rank.grade})</span>` : '—'}
+        ${topBuilt ? `${esc(topBuilt.ch.name)} <span class="grade-color" style="--grade-c:${gradeColor(topBuilt.evalRes.rank.grade)}">(${topBuilt.evalRes.rank.grade})</span>` : '—'}
       </div>
     </div>
   `;
@@ -1339,7 +1355,7 @@ function renderFavorites() {
       container.innerHTML = `
         <div class="empty-state">
           No favorites matching ${q ? `<strong>"${esc(state.favFilter.search.trim())}"</strong>` : 'this filter'}.<br/>
-          <button type="button" class="btn btn-secondary btn-sm" id="resetFavFiltersBtn" style="margin-top:10px">Reset Filters</button>
+          <button type="button" class="btn btn-secondary btn-sm u-mt-3" id="resetFavFiltersBtn">Reset Filters</button>
         </div>`;
       $('#resetFavFiltersBtn')?.addEventListener('click', () => {
         state.favFilter.search = '';
@@ -1366,18 +1382,18 @@ function renderFavorites() {
           <div class="mini-stat">
             <span>${esc(sc.label)}:</span>
             <strong>${sc.actual !== null ? `${sc.actual}${esc(sc.unit)}` : '—'}</strong>
-            <span style="margin-left:3px;font-size:0.72rem">/${sc.ideal}${esc(sc.unit)}</span>
+            <span class="u-ml-1 u-text-xs">/${sc.ideal}${esc(sc.unit)}</span>
           </div>
         `).join('')
-      : `<div class="muted" style="margin:0">No build entered yet — click "Set Up Build" to rate it from B to SSS+.</div>`;
+      : `<div class="muted u-m0">No build entered yet — click "Set Up Build" to rate it from B to SSS+.</div>`;
 
     return `
       <div class="fav-row" style="--game-accent:${getGameAccent(ch.game)}">
         <div class="char-identity">
           ${avatarHtml(ch, 46)}
-          <div style="min-width:0">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <strong style="font-size:1.03rem">${esc(ch.name)}</strong>
+          <div class="u-minw0">
+            <div class="u-row-wrap">
+              <strong class="u-text-md">${esc(ch.name)}</strong>
               <span class="badge badge-${ch.game}">${esc(gm.shortName)}</span>
               <span class="badge">${esc(ch.element)}</span>
             </div>
@@ -1392,11 +1408,11 @@ function renderFavorites() {
 
         <div class="fav-summary-stats">${statPills}</div>
 
-        <div style="display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+        <div class="u-row-end">
           ${evalRes
-            ? `<div style="text-align:right">
-                 <div class="rank-chip fav-rank-chip" style="color:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</div>
-                 <div class="muted" style="font-size:0.72rem;margin:2px 0 0">${esc(evalRes.rank.label)}</div>
+            ? `<div class="u-text-right">
+                 <div class="rank-chip fav-rank-chip grade-color" style="--grade-c:${gradeColor(evalRes.rank.grade)}">${evalRes.rank.grade} · ${evalRes.score}</div>
+                 <div class="muted u-fav-rank-sub">${esc(evalRes.rank.label)}</div>
                </div>`
             : `<span class="badge">Unrated</span>`
           }
@@ -1564,7 +1580,7 @@ function renderModalHeader(ch) {
   const myBuildTabBtn = $('#modalTabs [data-tab="mybuild"]');
   if (myBuildTabBtn) {
     myBuildTabBtn.innerHTML = savedEval
-      ? `My Build &amp; Ranking <span class="tab-rank-pill" style="color:${gradeColor(savedEval.rank.grade)}">${savedEval.rank.grade}</span>`
+      ? `My Build &amp; Ranking <span class="tab-rank-pill grade-color" style="--grade-c:${gradeColor(savedEval.rank.grade)}">${savedEval.rank.grade}</span>`
       : 'My Build &amp; Ranking (B → SSS+)';
   }
   const piecesTabBtn = $('#piecesTabBtn');
@@ -1582,7 +1598,7 @@ function renderModalHeader(ch) {
   headerEl.style.setProperty('--game-glow', cardInfo?.glow || 'rgba(99, 102, 241, 0.22)');
 
   headerEl.innerHTML = `
-    ${cardInfo?.banner ? `<div class="char-hero-backdrop" style="background-image:url('${esc(cardInfo.banner)}')" aria-hidden="true"></div>` : ''}
+    ${cardInfo?.banner ? `<div class="char-hero-backdrop banner-bg" style="--banner-url:url('${esc(cardInfo.banner)}')" aria-hidden="true"></div>` : ''}
     <div class="char-hero-scrim" aria-hidden="true"></div>
 
     <div class="char-page-navrow">
@@ -1632,7 +1648,7 @@ function renderModalHeader(ch) {
         ${savedEval ? `
           <button type="button" class="char-hero-rank-card" data-switch-char-tab="mybuild" title="Open My Build & Ranking" style="--rank-accent:${gradeColor(savedEval.rank.grade)}">
             <div class="char-hero-rank-left">
-              <span class="char-hero-rank-grade" style="color:${gradeColor(savedEval.rank.grade)}">${savedEval.rank.grade}</span>
+              <span class="char-hero-rank-grade grade-color" style="--grade-c:${gradeColor(savedEval.rank.grade)}">${savedEval.rank.grade}</span>
             </div>
             <div class="char-hero-rank-info">
               <span class="char-header-rank-lbl">Saved Build Rating</span>
@@ -1810,29 +1826,29 @@ function renderPiecesKpiHtml(pieceRes, gearWord) {
     <div class="pieces-kpi-row">
       <div class="pieces-kpi">
         <div class="pieces-kpi-label">Priority Substat Rolls</div>
-        <div class="pieces-kpi-val" style="color:#86efac">${summary.usefulRolls} / ${summary.totalRolls}</div>
+        <div class="pieces-kpi-val u-text-success">${summary.usefulRolls} / ${summary.totalRolls}</div>
         <div class="pieces-kpi-sub">${summary.usefulPct}% of all rolls hit needed stats</div>
       </div>
       ${summary.wantsCrit
         ? `<div class="pieces-kpi">
             <div class="pieces-kpi-label">Total Substat CRIT Value</div>
-            <div class="pieces-kpi-val" style="color:#fde047">${summary.totalCv} CV</div>
+            <div class="pieces-kpi-val u-text-star">${summary.totalCv} CV</div>
             <div class="pieces-kpi-sub">2 × CRIT Rate + CRIT DMG across ${summary.pieceCount} pieces</div>
           </div>`
         : `<div class="pieces-kpi">
             <div class="pieces-kpi-label">Effective Weighted Rolls</div>
-            <div class="pieces-kpi-val" style="color:#7dd3fc">${summary.effectiveRolls}</div>
+            <div class="pieces-kpi-val u-text-info">${summary.effectiveRolls}</div>
             <div class="pieces-kpi-sub">Scored strictly on this role's non-CRIT stats</div>
           </div>`
       }
       <div class="pieces-kpi">
         <div class="pieces-kpi-label">Average Piece Grade</div>
-        <div class="pieces-kpi-val" style="color:${gradeColor(summary.avgRank.grade)}">${summary.avgRank.grade} (${summary.avgScore})</div>
+        <div class="pieces-kpi-val grade-color" style="--grade-c:${gradeColor(summary.avgRank.grade)}">${summary.avgRank.grade} (${summary.avgScore})</div>
         <div class="pieces-kpi-sub">Across ${summary.pieceCount} equipped ${esc(gearWord.toLowerCase())}</div>
       </div>
       <div class="pieces-kpi">
         <div class="pieces-kpi-label">Biggest Upgrade Slot</div>
-        <div class="pieces-kpi-val" style="color:${topUpgrade ? '#fcd34d' : '#86efac'}">
+        <div class="pieces-kpi-val grade-color" style="--grade-c:${topUpgrade ? 'var(--warning)' : 'var(--success)'}">
           ${topUpgrade ? esc(topUpgrade.slotLabel) : 'All Solid'}
         </div>
         <div class="pieces-kpi-sub">
@@ -1855,7 +1871,7 @@ function buildPiecesTabHtml(ch) {
       <div class="empty-state">
         <strong>No individual ${esc(gearWord)} recorded for ${esc(ch.name)} yet.</strong><br/>
         You can enter your equipped pieces and substat rolls manually, or pull them automatically via <strong>UID Import (Enka.Network)</strong>.
-        <div class="btn-row" style="justify-content:center;margin-top:16px">
+        <div class="btn-row u-center-mt">
           <button type="button" class="btn btn-primary btn-sm" id="initManualPiecesBtn">
             + Add ${esc(gearWord)} & Rolls Manually
           </button>
@@ -1886,16 +1902,16 @@ function buildPiecesTabHtml(ch) {
       const slotSchema = schema.slots.find((s) => s.key === p.slotKey) || {};
       const analyzed = pieceRes?.pieces?.[pIdx];
       const rankChip = analyzed
-        ? `<span class="rank-chip" data-piece-rank="${pIdx}" style="color:${gradeColor(analyzed.rank.grade)}">${analyzed.rank.grade} · ${analyzed.score}</span>`
+        ? `<span class="rank-chip grade-color" data-piece-rank="${pIdx}" style="--grade-c:${gradeColor(analyzed.rank.grade)}">${analyzed.rank.grade} · ${analyzed.score}</span>`
         : '';
 
       const mainControl = slotSchema.fixedMain
-        ? `<div class="piece-edit-input" style="opacity:0.75">${esc(slotSchema.fixedMain.label)} (Fixed)</div>`
+        ? `<div class="piece-edit-input u-dim-md">${esc(slotSchema.fixedMain.label)} (Fixed)</div>`
         : `
           <div class="piece-picker-wrap">
             <button type="button" class="piece-picker-btn" data-open-picker="main-${pIdx}">
               <span>${esc(p.mainStat?.label || 'Select Main Stat')}</span>
-              <span style="opacity:0.6">▾</span>
+              <span class="u-dim">▾</span>
             </button>
             <div class="piece-picker-menu hidden" id="picker-main-${pIdx}">
               ${(slotSchema.mains || []).map((m) => `
@@ -1910,7 +1926,7 @@ function buildPiecesTabHtml(ch) {
           <div class="piece-picker-wrap">
             <button type="button" class="piece-picker-btn" data-open-picker="sub-${pIdx}-${sIdx}">
               <span>${esc(s.label || 'Pick Substat')}</span>
-              <span style="opacity:0.6">▾</span>
+              <span class="u-dim">▾</span>
             </button>
             <div class="piece-picker-menu hidden" id="picker-sub-${pIdx}-${sIdx}">
               ${schema.substats.map((opt) => `
@@ -1931,11 +1947,11 @@ function buildPiecesTabHtml(ch) {
       return `
         <div class="piece-card">
           <div class="piece-head">
-            <div class="guide-item-lead" style="align-items:center">
+            <div class="guide-item-lead u-align-center">
               ${renderPieceSlotThumbHtml(ch.game, p.setName, p.slotKey, 'lg')}
               <div class="piece-slot-line">
                 <strong>${esc(p.slotLabel)}</strong>
-                <span class="muted" style="font-size:0.74rem">Max +${schema.maxLevel}</span>
+                <span class="muted u-text-xs">Max +${schema.maxLevel}</span>
               </div>
             </div>
             ${rankChip}
@@ -1954,7 +1970,7 @@ function buildPiecesTabHtml(ch) {
           <div class="piece-sub-edit-list">${subRowsHtml}</div>
 
           ${(p.substats || []).length < 4
-            ? `<button type="button" class="btn btn-secondary btn-sm" data-add-sub="${pIdx}" style="align-self:flex-start">+ Add Substat</button>`
+            ? `<button type="button" class="btn btn-secondary btn-sm u-self-start" data-add-sub="${pIdx}">+ Add Substat</button>`
             : ''
           }
         </div>
@@ -1967,7 +1983,7 @@ function buildPiecesTabHtml(ch) {
         <div class="pieces-toolbar">
           <div>
             <strong>Manual ${esc(gearWord)} & Roll Editor</strong>
-            <div class="muted" style="font-size:0.78rem;margin:2px 0 0">Adjust substats, values, and roll counts (1r = base roll, +1 per upgrade). Metrics update live.</div>
+            <div class="muted u-fav-rank-sub">Adjust substats, values, and roll counts (1r = base roll, +1 per upgrade). Metrics update live.</div>
           </div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary btn-sm" id="savePiecesBtn">Save ${esc(gearWord)} to Build</button>
@@ -2002,7 +2018,7 @@ function buildPiecesTabHtml(ch) {
           </span>
         </div>
         <div class="dist-bar-track">
-          <div class="dist-bar-fill tier-${d.tier}" style="width:${barPct}%"></div>
+          <div class="dist-bar-fill tier-${d.tier} dyn-w" style="--pct:${barPct}%"></div>
         </div>
       </div>
     `;
@@ -2010,7 +2026,7 @@ function buildPiecesTabHtml(ch) {
 
   const upgradeListHtml = upgradePriorities.length
     ? `
-      <ul class="suggestion-list" style="margin-top:0">
+      <ul class="suggestion-list u-m0">
         ${upgradePriorities.map((p) => `
           <li class="suggestion-item prio-${p.mainStatus === 'off' || p.score < 64 ? 'high' : 'medium'}">
             <strong>${esc(p.slotLabel)} (${p.rank.grade} · ${p.score})</strong> — ${esc(p.advice || `Only ${p.usefulRolls}/${p.totalRolls} priority rolls.`)}
@@ -2018,7 +2034,7 @@ function buildPiecesTabHtml(ch) {
         `).join('')}
       </ul>
     `
-    : `<div class="info-callout" style="margin:0">Every equipped piece meets high endgame substat quality — no weak pieces detected!</div>`;
+    : `<div class="info-callout u-m0">Every equipped piece meets high endgame substat quality — no weak pieces detected!</div>`;
 
   const pieceCardsHtml = pieces.map((p) => {
     const mainBadge =
@@ -2046,7 +2062,7 @@ function buildPiecesTabHtml(ch) {
     return `
       <div class="piece-card ${p.isUpgradeTarget ? 'upgrade-target' : ''}">
         <div class="piece-head">
-          <div class="guide-item-lead" style="align-items:center">
+          <div class="guide-item-lead u-align-center">
             ${renderPieceSlotThumbHtml(ch.game, p.setName, p.slotKey, 'lg')}
             <div class="piece-head-left">
               <div class="piece-slot-line">
@@ -2057,7 +2073,7 @@ function buildPiecesTabHtml(ch) {
               <div class="piece-set-name">${esc(p.setName)}</div>
             </div>
           </div>
-          <span class="rank-chip" style="color:${gradeColor(p.rank.grade)}">${p.rank.grade} · ${p.score}</span>
+          <span class="rank-chip grade-color" style="--grade-c:${gradeColor(p.rank.grade)}">${p.rank.grade} · ${p.score}</span>
         </div>
 
         <div class="piece-main-row">
@@ -2069,8 +2085,8 @@ function buildPiecesTabHtml(ch) {
 
         <div class="piece-foot">
           <div class="piece-metrics">
-            <span>Priority Rolls: <strong style="color:#f1f5f9">${p.usefulRolls}/${p.totalRolls}</strong></span>
-            ${summary.wantsCrit ? `<span>CRIT Value: <strong style="color:#fde047">${p.cv} CV</strong></span>` : `<span>Effective: <strong style="color:#f1f5f9">${p.effectiveRolls}</strong></span>`}
+            <span>Priority Rolls: <strong class="u-text-primary">${p.usefulRolls}/${p.totalRolls}</strong></span>
+            ${summary.wantsCrit ? `<span>CRIT Value: <strong class="u-text-star">${p.cv} CV</strong></span>` : `<span>Effective: <strong class="u-text-primary">${p.effectiveRolls}</strong></span>`}
           </div>
           ${p.advice ? `<div class="piece-advice">${esc(p.advice)}</div>` : ''}
         </div>
@@ -2106,7 +2122,7 @@ function buildPiecesTabHtml(ch) {
     ${renderRoleSwitcherHtml(ch)}
 
     <div class="pieces-toolbar">
-      <div class="muted" style="font-size:0.82rem;margin:0">
+      <div class="muted u-text-sm u-m0">
         Inspect substat roll distribution, active set bonuses, piece-by-piece grades, and priority upgrade slots.
       </div>
       <button type="button" class="btn btn-secondary btn-sm" id="editPiecesBtn">
@@ -2120,7 +2136,7 @@ function buildPiecesTabHtml(ch) {
       <div class="dist-panel">
         <h3>
           <span>Substat Roll Distribution</span>
-          <span class="muted" style="font-size:0.75rem;font-weight:500;margin:0">${summary.totalRolls} total rolls across ${summary.pieceCount} pieces</span>
+          <span class="muted u-piece-sub-meta">${summary.totalRolls} total rolls across ${summary.pieceCount} pieces</span>
         </h3>
         <div class="dist-list">${distRowsHtml}</div>
       </div>
@@ -2136,7 +2152,7 @@ function buildPiecesTabHtml(ch) {
         <div class="dist-panel">
           <h3><span>Where to Improve First</span></h3>
           ${upgradeListHtml}
-          <p class="muted" style="font-size:0.76rem;margin:12px 0 0">
+          <p class="muted u-piece-footnote">
             Rolls are classified using <strong>${esc(ch.name)}</strong>'s active guide role (${esc(ch.activeBuildMeta?.roleName || ch.role || 'Standard')}). Switch roles above to compare roll efficiency for alternate builds.
           </p>
         </div>
@@ -2183,7 +2199,7 @@ function wirePiecesEditorEvents(ch) {
       pieceRes.pieces.forEach((p, idx) => {
         const chip = $(`[data-piece-rank="${idx}"]`);
         if (chip) {
-          chip.style.color = gradeColor(p.rank.grade);
+          chip.style.setProperty('--grade-c', gradeColor(p.rank.grade));
           chip.textContent = `${p.rank.grade} · ${p.score}`;
         }
       });
@@ -2376,7 +2392,7 @@ function buildGuideTabHtml(ch) {
         </h3>
         ${overviewList.slice(0, 2).map((p) => `<p>${esc(p)}</p>`).join('')}
         ${overviewList.length > 2
-          ? `<details class="note-details"><summary>Show ${overviewList.length - 2} more note(s)</summary><div style="margin-top:8px">${overviewList.slice(2).map((p) => `<p>${esc(p)}</p>`).join('')}</div></details>`
+          ? `<details class="note-details"><summary>Show ${overviewList.length - 2} more note(s)</summary><div class="u-mt-2">${overviewList.slice(2).map((p) => `<p>${esc(p)}</p>`).join('')}</div></details>`
           : ''
         }
         ${tipsList.length
@@ -2411,17 +2427,17 @@ function buildGuideTabHtml(ch) {
   const weaponsHtml = primaryWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('');
   const extraWeaponsHtml = extraWeapons.length
     ? `
-      <details class="note-details" style="margin-top:10px">
+      <details class="note-details u-mt-3">
         <summary>Show ${extraWeapons.length} more recommended ${esc(gm.weaponLabel)}s</summary>
-        <ul class="guide-list" style="margin-top:8px">${extraWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
+        <ul class="guide-list u-mt-2">${extraWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
       </details>
     `
     : '';
   const condWeaponsHtml = (b.conditionalWeapons || []).length
     ? `
-      <details class="note-details" style="margin-top:10px">
+      <details class="note-details u-mt-3">
         <summary>Conditional / Situational ${esc(gm.weaponLabel)}s (${b.conditionalWeapons.length})</summary>
-        <ul class="guide-list" style="margin-top:8px">${b.conditionalWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
+        <ul class="guide-list u-mt-2">${b.conditionalWeapons.map((w) => renderGuideEntry(w, 'weapon')).join('')}</ul>
       </details>
     `
     : '';
@@ -2429,9 +2445,9 @@ function buildGuideTabHtml(ch) {
   const setsHtml = (b.sets || []).map((s) => renderGuideEntry(s, 'set')).join('');
   const condSetsHtml = (b.conditionalSets || []).length
     ? `
-      <details class="note-details" style="margin-top:10px">
+      <details class="note-details u-mt-3">
         <summary>Conditional / Situational Sets (${b.conditionalSets.length})</summary>
-        <ul class="guide-list" style="margin-top:8px">${b.conditionalSets.map((s) => renderGuideEntry(s, 'set')).join('')}</ul>
+        <ul class="guide-list u-mt-2">${b.conditionalSets.map((s) => renderGuideEntry(s, 'set')).join('')}</ul>
       </details>
     `
     : '';
@@ -2451,7 +2467,7 @@ function buildGuideTabHtml(ch) {
       const chips = detailed.map((item) => `
         <span class="chip">
           ${esc(item.label)}
-          ${item.conditional ? `<span class="cond-badge" style="margin-left:4px">Conditional</span>` : ''}
+          ${item.conditional ? `<span class="cond-badge u-ml-1">Conditional</span>` : ''}
         </span>
       `).join('');
       const itemNotes = detailed.filter((item) => item.note);
@@ -2487,8 +2503,8 @@ function buildGuideTabHtml(ch) {
           <span class="guide-target-range">${t.min}${esc(t.unit || '')} – <em>${t.ideal}${esc(t.unit || '')}</em></span>
         </div>
         <div class="guide-target-meter" aria-hidden="true">
-          <span class="guide-target-min-bar" style="width:${ratioPct}%"></span>
-          <span class="guide-target-ideal-zone" style="left:${ratioPct}%;width:${100 - ratioPct}%"></span>
+          <span class="guide-target-min-bar dyn-w" style="--pct:${ratioPct}%"></span>
+          <span class="guide-target-ideal-zone dyn-range" style="--left:${ratioPct}%;--pct:${100 - ratioPct}%"></span>
         </div>
         ${t.note ? `<div class="guide-item-note">${esc(t.note)}</div>` : ''}
       </div>
@@ -2506,7 +2522,7 @@ function buildGuideTabHtml(ch) {
           <span><span class="substat-rank ${i === 0 ? 'rank-1' : i < 3 ? 'rank-top' : ''}">${i + 1}</span><strong>${esc(label)}</strong></span>
           ${cond ? `<span class="cond-badge">Conditional</span>` : i === 0 ? `<span class="badge badge-tier">Top Priority</span>` : ''}
         </div>
-        ${note ? `<div class="guide-item-note" style="margin-left:30px">${esc(note)}</div>` : ''}
+        ${note ? `<div class="guide-item-note u-note-indent-sm">${esc(note)}</div>` : ''}
       </li>
     `;
   }).join('');
@@ -2519,14 +2535,14 @@ function buildGuideTabHtml(ch) {
     return `
       <li class="substat-row ${i < 2 ? 'is-top-priority' : ''}">
         <div class="substat-row-top">
-          <span style="gap:8px">
-            <span class="substat-rank ${i === 0 ? 'rank-1' : ''}" style="margin-right:0">${i + 1}</span>
+          <span class="u-row-wrap">
+            <span class="substat-rank ${i === 0 ? 'rank-1' : ''} u-mr-0">${i + 1}</span>
             ${renderSkillIconHtml(ch, label)}
             <strong>${esc(label)}</strong>
           </span>
           ${approx ? `<span class="badge" title="Roughly equal priority">≈ Equal</span>` : ''}
         </div>
-        ${note ? `<div class="guide-item-note" style="margin-left:68px">${esc(note)}</div>` : ''}
+        ${note ? `<div class="guide-item-note u-note-indent-lg">${esc(note)}</div>` : ''}
       </li>
     `;
   }).join('');
@@ -2714,16 +2730,15 @@ function findCharByMemberName(game, memberName) {
 function renderMiniCharAvatarHtml(ch, fallbackName, size = 34) {
   const mono = esc(initials(ch?.name || fallbackName));
   const rar = ch?.rarity ? `rarity-${ch.rarity}` : '';
-  const style = `width:${size}px;height:${size}px`;
   if (ch?.icon) {
     return `
-      <span class="team-char-avatar ${rar}" style="${style}">
+      <span class="team-char-avatar avatar-sized ${rar}" style="--sz:${size}px">
         <span class="team-char-avatar-fb">${mono}</span>
         <img src="${esc(proxyImgUrl(ch.icon))}" alt="${esc(ch.name)}" width="${size}" height="${size}" decoding="async" onload="this.previousElementSibling?.remove()" onerror="this.remove()" />
       </span>
     `;
   }
-  return `<span class="team-char-avatar ${rar}" style="${style}"><span class="team-char-avatar-fb">${mono}</span></span>`;
+  return `<span class="team-char-avatar avatar-sized ${rar}" style="--sz:${size}px"><span class="team-char-avatar-fb">${mono}</span></span>`;
 }
 
 function buildTeamsTabHtml(ch) {
@@ -2785,7 +2800,7 @@ function buildTeamsTabHtml(ch) {
             <div class="team-slot-info">
               <div class="team-slot-name-row">
                 <span class="team-slot-name" title="${esc(displayName)}">${esc(displayName)}</span>
-                ${builtRec ? `<span class="team-slot-rank" style="color:${gradeColor(builtRec.rank.grade)}" title="Your saved build: ${builtRec.rank.grade} (${builtRec.score})">${builtRec.rank.grade}</span>` : ''}
+                ${builtRec ? `<span class="team-slot-rank grade-color" style="--grade-c:${gradeColor(builtRec.rank.grade)}" title="Your saved build: ${builtRec.rank.grade} (${builtRec.score})">${builtRec.rank.grade}</span>` : ''}
               </div>
               <div class="team-slot-meta">
                 ${slot.isCurrent
@@ -3134,8 +3149,8 @@ function buildEvaluatorTabHtml(ch) {
           <div class="eval-equip-stack">
             <div class="eval-equip-row">
               <div class="eval-equip-thumb" id="edWeaponThumb">${renderWeaponThumbHtml(ch.game, d.weapon)}</div>
-              <div class="form-group" style="flex:1;min-width:0">
-                <label>${esc(gm.weaponLabel)} <span class="muted" style="font-size:0.71rem">(${choices.weapons.length} options)</span></label>
+              <div class="form-group u-grow">
+                <label>${esc(gm.weaponLabel)} <span class="muted u-text-xs">(${choices.weapons.length} options)</span></label>
                 <div class="combo-wrap">
                   <input type="text" id="edWeapon" autocomplete="off" value="${esc(d.weapon)}" placeholder="Click to browse all or type to search..." />
                   <span class="combo-caret">▾</span>
@@ -3147,7 +3162,7 @@ function buildEvaluatorTabHtml(ch) {
             <div class="eval-sets-grid">
               <div class="eval-equip-row">
                 <div class="eval-equip-thumb" id="edPrimarySetThumb">${renderSetThumbHtml(ch.game, d.primarySet)}</div>
-                <div class="form-group" style="flex:1;min-width:0">
+                <div class="form-group u-grow">
                   <label>${esc(gm.setLabel)}</label>
                   <div class="combo-wrap">
                     <input type="text" id="edPrimarySet" autocomplete="off" value="${esc(d.primarySet)}" placeholder="Search any set..." />
@@ -3158,7 +3173,7 @@ function buildEvaluatorTabHtml(ch) {
               </div>
               <div class="eval-equip-row">
                 <div class="eval-equip-thumb" id="edSecondarySetThumb">${renderSetThumbHtml(ch.game, d.secondarySet)}</div>
-                <div class="form-group" style="flex:1;min-width:0">
+                <div class="form-group u-grow">
                   <label>${esc(gm.secondarySetLabel)}</label>
                   <div class="combo-wrap">
                     <input type="text" id="edSecondarySet" autocomplete="off" value="${esc(d.secondarySet)}" placeholder="Optional 2pc / Planar..." />
@@ -3175,7 +3190,7 @@ function buildEvaluatorTabHtml(ch) {
         <div class="eval-card">
           <div class="eval-card-head">
             <span class="eval-sec-title"><span class="eval-sec-dot dot-cyan"></span>Main Stats by Slot</span>
-            <span class="muted" style="font-size:0.72rem">Click a quick chip or type any stat</span>
+            <span class="muted u-text-xs">Click a quick chip or type any stat</span>
           </div>
           <div class="ms-slots-grid ${gm.slots.length === 3 ? 'cols-3' : 'cols-2'}">
             ${slotInputs}
@@ -3186,16 +3201,16 @@ function buildEvaluatorTabHtml(ch) {
         <div class="eval-card">
           <div class="eval-card-head">
             <span class="eval-sec-title"><span class="eval-sec-dot dot-green"></span>Key Scored Stats</span>
-            <span class="muted" style="font-size:0.74rem">Directly affects Target Stats score (max 35 pts)</span>
+            <span class="muted u-text-xs">Directly affects Target Stats score (max 35 pts)</span>
           </div>
           ${scoredFields.length
             ? `<div class="stat-cards-grid ${scoredFields.length === 2 ? 'cols-2' : 'cols-3'}">${scoredHtml}</div>`
-            : `<p class="muted" style="margin:0;font-size:0.82rem">This role has no strict numeric stat threshold — ranking focuses on Weapon, Sets & Main Stats.</p>`}
+            : `<p class="muted u-m0 u-text-sm">This role has no strict numeric stat threshold — ranking focuses on Weapon, Sets & Main Stats.</p>`}
 
           ${optionalFields.length ? `
             <details class="optional-stats-details" ${hasAnyOptionalFilled || !scoredFields.length ? 'open' : ''}>
               <summary>Additional / Optional Stats (${optionalFields.length})</summary>
-              <div class="stat-cards-grid cols-3" style="margin-top:10px">${optionalHtml}</div>
+              <div class="stat-cards-grid cols-3 u-mt-3">${optionalHtml}</div>
             </details>
           ` : ''}
         </div>
@@ -3315,8 +3330,8 @@ function wireEvaluatorEvents(ch) {
       const chips = keys.map((k) => `<span class="badge badge-curated">${esc(labelMap[k] || k)}: ${esc(detected[k])}</span>`).join(' ');
       fb.innerHTML = `
         <div><strong>Detected ${keys.length} stats${res.level ? ` + Lv.${res.level}` : ''}:</strong></div>
-        <div class="badge-row" style="margin-top:6px">${chips}</div>
-        ${res.rawLines?.length ? `<details><summary style="cursor:pointer;color:var(--muted)">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
+        <div class="badge-row u-mt-2">${chips}</div>
+        ${res.rawLines?.length ? `<details><summary class="u-clickable-muted">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
       `;
       showToast(`OCR complete: ${keys.length} stats filled!`);
     } else {
@@ -3324,7 +3339,7 @@ function wireEvaluatorEvents(ch) {
         <div class="suggestion-item prio-medium">
           No stats detected in the image. Try cropping tighter around the Stats panel with readable labels and values.
         </div>
-        ${res.rawLines?.length ? `<details><summary style="cursor:pointer;color:var(--muted)">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
+        ${res.rawLines?.length ? `<details><summary class="u-clickable-muted">Show raw OCR text</summary><pre>${esc(res.rawLines.join('\n'))}</pre></details>` : ''}
       `;
     }
   };
@@ -3892,13 +3907,12 @@ function updateLiveEvaluation(ch) {
       <div class="rank-ring-wrap">
         <svg class="rank-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
           <circle class="rank-ring-bg" cx="50" cy="50" r="${ringR}" />
-          <circle class="rank-ring-fg" cx="50" cy="50" r="${ringR}"
-            style="stroke:${rankColorVar}"
+          <circle class="rank-ring-fg grade-stroke" cx="50" cy="50" r="${ringR}" style="--grade-c:${rankColorVar}"
             stroke-dasharray="${ringCirc.toFixed(1)}"
             stroke-dashoffset="${ringOffset.toFixed(1)}" />
         </svg>
         <div class="rank-ring-center">
-          <span class="rank-ring-grade" style="color:${rankColorVar}">${ev.rank.grade}</span>
+          <span class="rank-ring-grade grade-color" style="--grade-c:${rankColorVar}">${ev.rank.grade}</span>
           <span class="rank-ring-sub">${ev.score}<small>/100</small></span>
         </div>
       </div>
@@ -3930,7 +3944,7 @@ function updateLiveEvaluation(ch) {
                 <span class="pillar-pct">${pct}%</span>
               </span>
             </div>
-            <div class="bar-track pillar-track"><div class="bar-fill ${stClass}" style="width:${pct}%"></div></div>
+            <div class="bar-track pillar-track"><div class="bar-fill ${stClass} dyn-w" style="--pct:${pct}%"></div></div>
             <div class="pillar-detail" title="${esc(p.detail)}">${esc(p.detail)}</div>
           </div>
         `;
@@ -3962,8 +3976,8 @@ function updateLiveEvaluation(ch) {
                   </span>
                 </div>
                 <div class="bar-track target-track">
-                  <div class="bar-fill status-${esc(sc.status)}" style="width:${Math.min(100, sc.pct)}%"></div>
-                  ${minMarkerPct ? `<span class="target-min-tick" style="left:${minMarkerPct}%" title="Minimum recommended: ${sc.min}${esc(sc.unit)}"></span>` : ''}
+                  <div class="bar-fill status-${esc(sc.status)} dyn-w" style="--pct:${Math.min(100, sc.pct)}%"></div>
+                  ${minMarkerPct ? `<span class="target-min-tick dyn-left" style="--left:${minMarkerPct}%" title="Minimum recommended: ${sc.min}${esc(sc.unit)}"></span>` : ''}
                 </div>
                 ${sc.note ? `<div class="target-compare-note">${esc(sc.note)}</div>` : ''}
               </div>
@@ -3976,7 +3990,7 @@ function updateLiveEvaluation(ch) {
     ${ev.suggestions.length ? `
       <div class="rank-section">
         <div class="rank-section-title">Areas to Improve</div>
-        <ul class="suggestion-list" style="margin-top:6px">
+        <ul class="suggestion-list u-mt-2">
           ${ev.suggestions.map((s) => `<li class="suggestion-item prio-${esc(s.priority)}">${esc(s.text)}</li>`).join('')}
         </ul>
       </div>
@@ -4000,7 +4014,7 @@ function updateLiveEvaluation(ch) {
       const uniqueNotes = [...new Set(keyNotes)];
       if (!uniqueNotes.length) return '';
       return `
-        <details class="note-details" style="margin-top:4px">
+        <details class="note-details u-mt-1">
           <summary>Guide Notes &amp; Considerations (${uniqueNotes.length})</summary>
           <div class="note-box">
             ${uniqueNotes.map((line) => `<p>• ${esc(line)}</p>`).join('')}
@@ -4047,7 +4061,7 @@ async function handleEnkaFetch(e) {
     renderEnkaRecentImports();
 
     statusEl.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0">
+      <div class="u-enka-status-bar">
         <div>
           <strong>${esc(res.player.nickname)}</strong> (Lv. ${res.player.level}) ·
           ${res.characters.length} Showcase characters ·
@@ -4092,9 +4106,9 @@ async function handleEnkaFetch(e) {
       return `
         <div class="fav-row" style="--game-accent:${getGameAccent(game)}">
           <div class="char-identity">
-            ${match ? avatarHtml(match, 44) : `<div class="char-avatar" style="width:44px;height:44px"><span class="char-avatar-fb">${esc(initials(ec.name))}</span></div>`}
-            <div style="min-width:0">
-              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+            ${match ? avatarHtml(match, 44) : `<div class="char-avatar avatar-44"><span class="char-avatar-fb">${esc(initials(ec.name))}</span></div>`}
+            <div class="u-minw0">
+              <div class="u-row-sm">
                 <strong>${esc(ec.name)}</strong>
                 <span class="badge">Lv.${ec.level}</span>
                 <span class="badge">${gm.constellationLabel[0]}${ec.constellation}</span>
@@ -4110,9 +4124,9 @@ async function handleEnkaFetch(e) {
           <div class="fav-summary-stats">
             ${statsSummary || `<span class="muted">Partial stats: complete in editor or use OCR after importing.</span>`}
           </div>
-          <div style="display:flex;align-items:center;gap:10px">
+          <div class="u-row-wrap">
             ${previewEval
-              ? `<span class="rank-chip" style="color:${gradeColor(previewEval.rank.grade)}">${previewEval.rank.grade} · ${previewEval.score}</span>`
+              ? `<span class="rank-chip grade-color" style="--grade-c:${gradeColor(previewEval.rank.grade)}">${previewEval.rank.grade} · ${previewEval.score}</span>`
               : `<span class="badge">Not in catalog</span>`
             }
             <button class="btn btn-primary btn-sm" data-import-enka="${idx}" ${!match ? 'disabled title="Sync catalog from GitHub first"' : ''}>
@@ -4157,15 +4171,36 @@ function renderSystemStats() {
   const hsrCnt = state.characters.filter((c) => c.game === 'hsr').length;
   const zzzCnt = state.characters.filter((c) => c.game === 'zzz').length;
   const giCnt = state.characters.filter((c) => c.game === 'genshin').length;
-  const updated = state.syncMeta.updatedAt
-    ? new Date(state.syncMeta.updatedAt).toLocaleString('en-US')
-    : 'Never (built-in catalog only)';
+  const updatedDate = state.syncMeta.updatedAt
+    ? new Date(state.syncMeta.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'Never';
+  const updatedTime = state.syncMeta.updatedAt
+    ? new Date(state.syncMeta.updatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    : 'Built-in catalog only';
+  const cacheStr = formatBytes(Number(s.cacheSizeKB || 0) * 1024);
+  const ramStr = formatBytes(Number(s.memoryMB || 0) * 1024 * 1024);
 
   $('#systemStats').innerHTML = `
-    <div class="stat-pill">Total: <strong>${state.characters.length} Units</strong> (HSR ${hsrCnt} · ZZZ ${zzzCnt} · GI ${giCnt})</div>
-    <div class="stat-pill">Server RAM: <strong>${s.memoryMB} MB</strong></div>
-    <div class="stat-pill">Disk Cache: <strong>${s.cacheSizeKB} KB</strong> (${s.cacheFiles} files)</div>
-    <div class="stat-pill">Last GitHub Sync: <strong>${esc(updated)}</strong></div>
+    <div class="sys-stat-tile">
+      <span class="sys-stat-label">Catalog Units</span>
+      <span class="sys-stat-value">${state.characters.length}</span>
+      <span class="sys-stat-sub">HSR ${hsrCnt} · ZZZ ${zzzCnt} · GI ${giCnt}</span>
+    </div>
+    <div class="sys-stat-tile">
+      <span class="sys-stat-label">Server Memory</span>
+      <span class="sys-stat-value">${esc(ramStr)}</span>
+      <span class="sys-stat-sub">Active local Node process</span>
+    </div>
+    <div class="sys-stat-tile">
+      <span class="sys-stat-label">Disk Cache</span>
+      <span class="sys-stat-value">${esc(cacheStr)}</span>
+      <span class="sys-stat-sub">${Number(s.cacheFiles || 0).toLocaleString('en-US')} cached files</span>
+    </div>
+    <div class="sys-stat-tile">
+      <span class="sys-stat-label">Last GitHub Sync</span>
+      <span class="sys-stat-value">${esc(updatedDate)}</span>
+      <span class="sys-stat-sub">${esc(updatedTime)}</span>
+    </div>
   `;
 }
 
@@ -4622,7 +4657,7 @@ function initEvents() {
       const res = await api('/api/sync', { method: 'POST' });
       await bootstrap();
       out.innerHTML = `
-        <div class="info-callout" style="margin-bottom:0">
+        <div class="info-callout u-mb0">
           <strong>Sync complete!</strong> Total catalog: ${res.totalCharacters} characters.<br/>
           ${res.sources.map((s) => `• ${esc(s.name)}: ${s.status === 'ok' ? `${s.count} loaded` : `error (${esc(s.error)})`}`).join('<br/>')}
         </div>
@@ -4827,7 +4862,7 @@ function renderUpdateBanner(silent = false) {
 
   if (u.state === 'available') {
     banner.classList.add('state-available');
-    const sizeStr = u.assetSize ? ` · ${formatBytesMB(u.assetSize)}` : '';
+    const sizeStr = u.assetSize ? ` · ${formatBytes(u.assetSize)}` : '';
     const notesToggle = u.releaseNotes
       ? `<details class="update-notes-inline"><summary>What's new</summary><pre>${esc(u.releaseNotes.slice(0, 1200))}</pre></details>`
       : '';
@@ -4836,8 +4871,8 @@ function renderUpdateBanner(silent = false) {
         <div class="update-banner-copy">
           <span class="update-dot dot-avail"></span>
           <div>
-            <strong>Update Available: v${esc(u.latestVersion)}</strong>
-            <span class="muted"> · Installed v${esc(u.currentVersion)}${esc(sizeStr)} — optional, download in background while using the app.</span>
+            <strong>Update Available: ${esc(formatAppVersion(u.latestVersion))}</strong>
+            <span class="muted"> · Installed ${esc(formatAppVersion(u.currentVersion))}${esc(sizeStr)} — optional, download in background while using the app.</span>
           </div>
         </div>
         <div class="update-banner-actions">
@@ -4854,25 +4889,21 @@ function renderUpdateBanner(silent = false) {
 
   if (u.state === 'downloading') {
     banner.classList.add('state-downloading');
-    const speedStr = u.speedKBps > 0
-      ? u.speedKBps >= 1024
-        ? `${(u.speedKBps / 1024).toFixed(1)} MB/s`
-        : `${u.speedKBps} KB/s`
-      : '';
+    const speedStr = u.speedKBps > 0 ? `${formatBytes(u.speedKBps * 1024)}/s` : '';
     const sizeProg = u.assetSize
-      ? `${formatBytesMB(u.downloadedBytes)} / ${formatBytesMB(u.assetSize)}`
-      : formatBytesMB(u.downloadedBytes);
+      ? `${formatBytes(u.downloadedBytes)} / ${formatBytes(u.assetSize)}`
+      : formatBytes(u.downloadedBytes);
     banner.innerHTML = `
       <div class="update-banner-main">
-        <div class="update-banner-copy" style="flex:1;min-width:0">
+        <div class="update-banner-copy u-grow">
           <span class="update-dot dot-dl"></span>
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <strong>Downloading HoYo Build Hub v${esc(u.latestVersion)} in background…</strong>
-              <span class="muted" style="font-size:0.78rem">${u.progressPct}% · ${esc(sizeProg)}${speedStr ? ` · ${esc(speedStr)}` : ''}</span>
+          <div class="u-grow">
+            <div class="u-row-between">
+              <strong>Downloading HoYo Build Hub ${esc(formatAppVersion(u.latestVersion))} in background…</strong>
+              <span class="muted u-text-xs">${u.progressPct}% · ${esc(sizeProg)}${speedStr ? ` · ${esc(speedStr)}` : ''}</span>
             </div>
             <div class="update-progress-track">
-              <div class="update-progress-fill" style="width:${Math.max(2, u.progressPct)}%"></div>
+              <div class="update-progress-fill dyn-w" style="--pct:${Math.max(2, u.progressPct)}%"></div>
             </div>
           </div>
         </div>
@@ -4891,8 +4922,8 @@ function renderUpdateBanner(silent = false) {
         <div class="update-banner-copy">
           <span class="update-dot dot-ready"></span>
           <div>
-            <strong>Update v${esc(u.latestVersion)} Ready to Install!</strong>
-            <span class="muted"> · Download verified (${esc(formatBytesMB(u.downloadedBytes))}). Install whenever you're ready.</span>
+            <strong>Update ${esc(formatAppVersion(u.latestVersion))} Ready to Install!</strong>
+            <span class="muted"> · Download verified (${esc(formatBytes(u.downloadedBytes))}). Install whenever you're ready.</span>
           </div>
         </div>
         <div class="update-banner-actions">
@@ -4938,45 +4969,47 @@ function renderAppUpdatePanel() {
   const box = $('#appUpdatePanel');
   if (!box) return;
   const u = state.update;
+  const curVerLabel = formatAppVersion(u.currentVersion);
+  const latestVerLabel = formatAppVersion(u.latestVersion);
 
-  let statusHtml = `<span class="badge">v${esc(u.currentVersion)}</span>`;
+  let statusHtml = `<span class="badge">${esc(curVerLabel)}</span>`;
   let actionHtml = `<button type="button" class="btn btn-secondary btn-sm" data-update-action="check">Check for App Updates</button>`;
 
   if (u.state === 'checking') {
     statusHtml = `<span class="badge">Checking GitHub Releases…</span>`;
     actionHtml = `<button type="button" class="btn btn-secondary btn-sm" disabled>Checking…</button>`;
   } else if (u.state === 'up-to-date') {
-    statusHtml = `<span class="badge badge-curated">Up to date (v${esc(u.currentVersion)})</span>`;
+    statusHtml = `<span class="badge badge-curated">Up to date (${esc(curVerLabel)})</span>`;
   } else if (u.state === 'available') {
-    statusHtml = `<span class="badge badge-tier">v${esc(u.latestVersion)} Available</span>`;
+    statusHtml = `<span class="badge badge-tier">${esc(latestVerLabel)} Available</span>`;
     actionHtml = `
-      <button type="button" class="btn btn-primary btn-sm" data-update-action="download">Download v${esc(u.latestVersion)}</button>
+      <button type="button" class="btn btn-primary btn-sm" data-update-action="download">Download ${esc(latestVerLabel)}</button>
       <button type="button" class="btn btn-secondary btn-sm" data-update-action="check">Re-check</button>
     `;
   } else if (u.state === 'downloading') {
     statusHtml = `<span class="badge badge-genshin">Downloading ${u.progressPct}%</span>`;
     actionHtml = `<button type="button" class="btn btn-secondary btn-sm" data-update-action="cancel">Cancel Download</button>`;
   } else if (u.state === 'ready') {
-    statusHtml = `<span class="badge badge-zzz">v${esc(u.latestVersion)} Ready</span>`;
+    statusHtml = `<span class="badge badge-zzz">${esc(latestVerLabel)} Ready</span>`;
     actionHtml = `<button type="button" class="btn btn-primary btn-sm" data-update-action="confirm-install">Install &amp; Restart</button>`;
   } else if (u.state === 'error') {
-    statusHtml = `<span class="badge" style="color:#fda4af;border-color:rgba(244,63,94,0.45)">Error</span>`;
+    statusHtml = `<span class="badge badge-danger">Error</span>`;
   }
 
   box.innerHTML = `
     <div class="app-update-head">
       <div>
         <div class="app-update-title">Application Updates</div>
-        <div class="muted" style="font-size:0.78rem">
-          Installed <strong>v${esc(u.currentVersion)}</strong> · ${esc(getPlatformModeLabel(u.platformMode))}
+        <div class="muted u-text-xs">
+          Installed <strong>${esc(curVerLabel)}</strong> · ${esc(getPlatformModeLabel(u.platformMode))}
           ${u.checkedAt ? ` · Last check: ${esc(new Date(u.checkedAt).toLocaleTimeString())}` : ''}
         </div>
       </div>
       ${statusHtml}
     </div>
-    ${u.state === 'error' && u.error ? `<div class="muted" style="font-size:0.78rem;color:#fda4af">${esc(u.error)}</div>` : ''}
-    ${u.downloadedPath && u.platformMode === 'linux-local' ? `<div class="muted" style="font-size:0.76rem">Downloaded file: <code>${esc(u.downloadedPath)}</code></div>` : ''}
-    <div class="btn-row" style="margin-top:8px">
+    ${u.state === 'error' && u.error ? `<div class="muted u-text-xs u-text-danger">${esc(u.error)}</div>` : ''}
+    ${u.downloadedPath && u.platformMode === 'linux-local' ? `<div class="muted u-text-xs">Downloaded file: <code>${esc(u.downloadedPath)}</code></div>` : ''}
+    <div class="btn-row u-mt-2">
       ${actionHtml}
       <a class="btn btn-secondary btn-sm" href="${esc(u.releaseUrl)}" target="_blank" rel="noopener">GitHub Releases ↗</a>
     </div>
@@ -5001,11 +5034,11 @@ function openUpdateConfirmDialog() {
       <h3 id="updateConfirmTitle">Install HoYo Build Hub v${esc(u.latestVersion)}?</h3>
       <button type="button" class="btn btn-secondary btn-sm" data-update-action="close-confirm">✕</button>
     </div>
-    <p class="muted" style="margin:0;line-height:1.5;font-size:0.88rem">${platformDesc}</p>
+    <p class="muted u-body-copy">${platformDesc}</p>
     <div class="confirm-meta">
       <span>Current: <strong>v${esc(u.currentVersion)}</strong></span>
       <span>→</span>
-      <span>New: <strong style="color:#86efac">v${esc(u.latestVersion)}</strong></span>
+      <span>New: <strong class="u-text-success">v${esc(u.latestVersion)}</strong></span>
       ${u.downloadedBytes ? `<span class="muted">(${esc(formatBytesMB(u.downloadedBytes))})</span>` : ''}
     </div>
     ${u.releaseNotes ? `<details class="note-details"><summary>View Release Notes</summary><div class="note-box"><pre class="confirm-notes-pre">${esc(u.releaseNotes.slice(0, 1800))}</pre></div></details>` : ''}
