@@ -1545,7 +1545,18 @@ a:hover {
   font-size: var(--fs-base);
 }
 
+.ui-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.14em;
+  flex-shrink: 0;
+}
+
 .home-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: transparent;
   border: none;
   color: var(--theme-accent);
@@ -1869,6 +1880,9 @@ a:hover {
   left: 12px;
   top: 50%;
   transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--muted);
   font-size: var(--fs-md);
   pointer-events: none;
@@ -1998,6 +2012,9 @@ a:hover {
 }
 
 .toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: var(--bg-elev);
   color: var(--muted);
   border: 1px solid var(--border);
@@ -2303,6 +2320,7 @@ input:focus, select:focus, textarea:focus {
 .badge {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   font-size: var(--fs-xs);
   font-weight: 600;
   padding: 3px 9px;
@@ -3515,6 +3533,9 @@ input[data-stat]::-webkit-outer-spin-button {
 }
 
 .char-hero-rank-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--theme-accent);

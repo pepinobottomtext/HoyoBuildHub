@@ -164,6 +164,23 @@ function formatBytes(bytes) {
   return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
+const UI_ICON_PATHS = {
+  'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  'arrow-up-right': '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  'star-filled': '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="currentColor"/>',
+  search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>'
+};
+
+function icon(name, cls = '') {
+  const body = UI_ICON_PATHS[name];
+  if (!body) return '';
+  return `<svg class="ui-icon${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+
 function formatAppVersion(ver) {
   const v = String(ver || '').trim().replace(/^v/i, '');
   if (!v || /^0+(\.0+)*$/.test(v)) return 'dev build';
@@ -858,7 +875,7 @@ function renderHome() {
 
           <div class="hub-cta">
             <span>Explore ${esc(gm.shortName)} roster</span>
-            <span class="hub-cta-arrow" aria-hidden="true">→</span>
+            <span class="hub-cta-arrow" aria-hidden="true">${icon('arrow-right')}</span>
           </div>
         </div>
       </button>
@@ -1094,8 +1111,8 @@ function renderHomeLower(precomputedRated = null) {
   }
 
   const favBtnLabel = gameMetaForRated
-    ? `View ${gameMetaForRated.shortName} in Favorites (${visibleRated.length}) →`
-    : `View all Favorites (${totalFavs}) →`;
+    ? `View ${gameMetaForRated.shortName} in Favorites (${visibleRated.length})`
+    : `View all Favorites (${totalFavs})`;
 
   const spotlightPillCounts = hasAnyRated ? ratedCounts : featuredCounts;
 
@@ -1109,7 +1126,7 @@ function renderHomeLower(precomputedRated = null) {
           <strong>${hasAnyRated ? 'Saved Builds Summary & Top Rated' : 'Featured Meta Characters'}</strong>
           <span class="muted u-text-xs">${esc(ratedSubtitle)}</span>
         </div>
-        ${hasAnyRated ? `<button type="button" class="home-link-btn" id="homeOpenFavFilteredBtn">${esc(favBtnLabel)}</button>` : ''}
+        ${hasAnyRated ? `<button type="button" class="home-link-btn" id="homeOpenFavFilteredBtn"><span>${esc(favBtnLabel)}</span> ${icon('arrow-right')}</button>` : ''}
       </div>
 
       <div class="home-panel-toolbar">
@@ -1129,7 +1146,7 @@ function renderHomeLower(precomputedRated = null) {
           <strong>Import via Enka UID</strong>
           <span>Auto-pull Showcase stats &amp; substat rolls</span>
         </div>
-        <span class="home-action-arrow" aria-hidden="true">→</span>
+        <span class="home-action-arrow" aria-hidden="true">${icon('arrow-right')}</span>
       </button>
 
       <button type="button" class="home-action-tile" data-go-view="favorites">
@@ -1140,7 +1157,7 @@ function renderHomeLower(precomputedRated = null) {
           <strong>Favorites &amp; Ranking</strong>
           <span>${totalFavs} saved · ${totalBuilt} rated (B → SSS+)</span>
         </div>
-        <span class="home-action-arrow" aria-hidden="true">→</span>
+        <span class="home-action-arrow" aria-hidden="true">${icon('arrow-right')}</span>
       </button>
 
       <button type="button" class="home-action-tile" data-go-view="manage">
@@ -1151,7 +1168,7 @@ function renderHomeLower(precomputedRated = null) {
           <strong>Sync, Guides &amp; Backup</strong>
           <span>${totalChars} units · ${state.stats.memoryMB} MB RAM</span>
         </div>
-        <span class="home-action-arrow" aria-hidden="true">→</span>
+        <span class="home-action-arrow" aria-hidden="true">${icon('arrow-right')}</span>
       </button>
     </div>
   `;
@@ -1226,7 +1243,7 @@ function renderHomeSearchResults(query) {
           <strong>${esc(ch.name)}</strong>
           <span class="muted">${esc(gm.shortName)} · ${esc(ch.element)}${ch.role ? ` · ${esc(ch.role)}` : ''}</span>
         </div>
-        ${ev ? `<span class="rank-pill grade-color" style="--grade-c:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : `<span class="muted">Guide ↗</span>`}
+        ${ev ? `<span class="rank-pill grade-color" style="--grade-c:${gradeColor(ev.rank.grade)}">${ev.rank.grade}</span>` : `<span class="muted">Guide ${icon('arrow-up-right')}</span>`}
       </button>
     `;
   }).join('');
@@ -1276,7 +1293,7 @@ function renderCatalog() {
   headerEl.innerHTML = `
     ${themeInfo?.banner ? `<div class="catalog-header-bg banner-bg" style="--banner-url:url('${esc(themeInfo.banner)}')" aria-hidden="true"></div>` : ''}
     <div class="catalog-header-left">
-      <button type="button" class="btn btn-secondary btn-sm" id="backToGamesBtn">← Switch Game</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="backToGamesBtn">${icon('arrow-left')} <span>Switch Game</span></button>
       <div>
         <h2>${esc(gm.name)}</h2>
         <div class="muted u-m0 u-text-sm">${gameChars.length} characters · ${ratedInGame} rated builds</div>
@@ -1358,7 +1375,7 @@ function renderCatalog() {
             </div>
           </div>
           <button class="fav-btn ${isFav ? 'active' : ''}" data-fav="${esc(ch.id)}" title="Toggle favorite">
-            ${isFav ? '★' : '☆'}
+            ${icon(isFav ? 'star-filled' : 'star')}
           </button>
         </div>
 
@@ -1550,7 +1567,7 @@ function renderFavorites() {
             ${evalRes ? 'Edit Build' : 'Set Up Build'}
           </button>
           <button class="btn btn-secondary btn-sm" data-open-guide="${esc(ch.id)}">Guide</button>
-          <button class="fav-btn active" data-fav="${esc(ch.id)}" title="Remove from favorites">★</button>
+          <button class="fav-btn active" data-fav="${esc(ch.id)}" title="Remove from favorites">${icon('star-filled')}</button>
         </div>
       </div>
     `;
@@ -1734,7 +1751,7 @@ function renderModalHeader(ch) {
     <div class="char-page-navrow">
       <div class="char-page-nav-left">
         <button type="button" class="btn btn-secondary btn-sm char-back-btn" id="closeModalBtn">
-          ← ${esc(getBackButtonLabel())}
+          ${icon('arrow-left')} <span>${esc(getBackButtonLabel())}</span>
         </button>
         <div class="char-breadcrumb" aria-label="Breadcrumb">
           <button type="button" class="crumb-link" data-go-view="home">Home</button>
@@ -1746,10 +1763,10 @@ function renderModalHeader(ch) {
       </div>
 
       <div class="char-page-nav-right">
-        ${ch.guideUrl ? `<a class="btn btn-secondary btn-sm char-ext-btn" href="${esc(ch.guideUrl)}" target="_blank" rel="noopener">Helper Guide ↗</a>` : ''}
-        <a class="btn btn-secondary btn-sm char-ext-btn" href="${esc(prydwenUrl)}" target="_blank" rel="noopener">Prydwen.gg ↗</a>
+        ${ch.guideUrl ? `<a class="btn btn-secondary btn-sm char-ext-btn" href="${esc(ch.guideUrl)}" target="_blank" rel="noopener"><span>Helper Guide</span> ${icon('arrow-up-right')}</a>` : ''}
+        <a class="btn btn-secondary btn-sm char-ext-btn" href="${esc(prydwenUrl)}" target="_blank" rel="noopener"><span>Prydwen.gg</span> ${icon('arrow-up-right')}</a>
         <button type="button" class="fav-btn char-page-fav ${isFav ? 'active' : ''}" id="modalFavBtn" data-fav="${esc(ch.id)}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${isFav ? 'true' : 'false'}">
-          ${isFav ? '★' : '☆'}
+          ${icon(isFav ? 'star-filled' : 'star')}
         </button>
       </div>
     </div>
@@ -1783,7 +1800,7 @@ function renderModalHeader(ch) {
             <div class="char-hero-rank-info">
               <span class="char-header-rank-lbl">Saved Build Rating</span>
               <strong>${savedEval.score} <small>/ 100 · ${esc(savedEval.rank.label)}</small></strong>
-              <span class="char-hero-rank-cta">Inspect &amp; Edit →</span>
+              <span class="char-hero-rank-cta"><span>Inspect &amp; Edit</span> ${icon('arrow-right')}</span>
             </div>
           </button>
         ` : `
@@ -1791,7 +1808,7 @@ function renderModalHeader(ch) {
             <div class="char-hero-rank-info">
               <span class="char-header-rank-lbl">Build Evaluation</span>
               <strong>Not Rated Yet</strong>
-              <span class="char-hero-rank-cta">Rate Your Build (B → SSS+) →</span>
+              <span class="char-hero-rank-cta"><span>Rate Your Build (B → SSS+)</span> ${icon('arrow-right')}</span>
             </div>
           </button>
         `}
@@ -2006,7 +2023,7 @@ function buildPiecesTabHtml(ch) {
             + Add ${esc(gearWord)} & Rolls Manually
           </button>
           <button type="button" class="btn btn-secondary btn-sm" data-goto-enka="${esc(ch.game)}">
-            Open UID Import (${esc(GAME_META[ch.game].shortName)}) →
+            <span>Open UID Import (${esc(GAME_META[ch.game].shortName)})</span> ${icon('arrow-right')}
           </button>
         </div>
       </div>
@@ -2189,11 +2206,11 @@ function buildPiecesTabHtml(ch) {
   const pieceCardsHtml = pieces.map((p) => {
     const mainBadge =
       p.mainStatus === 'optimal'
-        ? `<span class="badge main-check-optimal">✓ Optimal</span>`
+        ? `<span class="badge main-check-optimal">${icon('check')} <span>Optimal</span></span>`
         : p.mainStatus === 'valid'
-          ? `<span class="badge main-check-valid">✓ Valid</span>`
+          ? `<span class="badge main-check-valid">${icon('check')} <span>Valid</span></span>`
           : p.mainStatus === 'off'
-            ? `<span class="badge main-check-off">✕ Off-stat</span>`
+            ? `<span class="badge main-check-off">${icon('x')} <span>Off-stat</span></span>`
             : `<span class="badge">Fixed Slot</span>`;
 
     const subsHtml = (p.substats || []).map((s) => `
@@ -2524,7 +2541,7 @@ function buildGuideTabHtml(ch) {
       <div class="empty-state">
         <strong>No verified community build guide is synced for ${esc(ch.name)} yet.</strong><br/>
         Instead of showing an inaccurate generic template, you can view the live guide on
-        <a href="${esc(gm.prydwenBase + (ch.prydwenSlug || ''))}" target="_blank" rel="noopener">Prydwen.gg ↗</a>
+        <a href="${esc(gm.prydwenBase + (ch.prydwenSlug || ''))}" target="_blank" rel="noopener">Prydwen.gg ${icon('arrow-up-right')}</a>
         or add your own reference guide under <strong>Sync & Manage</strong>.
       </div>
     `;
@@ -2899,7 +2916,7 @@ function buildTeamsTabHtml(ch) {
       <div class="empty-state">
         No teams configured yet for <strong>${esc(ch.name)}</strong>.<br/>
         You can add one under <strong>Sync & Manage</strong> or check live comps on
-        <a href="${esc(gm.prydwenBase + (ch.prydwenSlug || ''))}" target="_blank" rel="noopener">Prydwen.gg ↗</a>.
+        <a href="${esc(gm.prydwenBase + (ch.prydwenSlug || ''))}" target="_blank" rel="noopener">Prydwen.gg ${icon('arrow-up-right')}</a>.
       </div>
     `;
   }
@@ -2954,8 +2971,8 @@ function buildTeamsTabHtml(ch) {
               </div>
               <div class="team-slot-meta">
                 ${slot.isCurrent
-                  ? `<span class="team-slot-current-tag">★ ${esc(shortRole || 'Selected')}</span>`
-                  : `<span class="team-slot-role-txt" title="${esc(metaLine)}">${esc(metaLine)}</span><span class="team-slot-arrow">↗</span>`}
+                  ? `<span class="team-slot-current-tag">${icon('star-filled')} <span>${esc(shortRole || 'Selected')}</span></span>`
+                  : `<span class="team-slot-role-txt" title="${esc(metaLine)}">${esc(metaLine)}</span><span class="team-slot-arrow">${icon('arrow-up-right')}</span>`}
               </div>
             </div>
           `;
@@ -3011,7 +3028,7 @@ function buildTeamsTabHtml(ch) {
                     ${avatar}
                     <span class="team-sub-chip-name">${esc(sc.char.name)}</span>
                     ${meta}
-                    <span class="team-slot-arrow">↗</span>
+                    <span class="team-slot-arrow">${icon('arrow-up-right')}</span>
                   </button>
                 `;
               }
@@ -5090,7 +5107,7 @@ function renderUpdateBanner(silent = false) {
         <div class="update-banner-actions">
           ${u.assetUrl
             ? `<button type="button" class="btn btn-primary btn-sm" data-update-action="download">Download Update</button>`
-            : `<a class="btn btn-primary btn-sm" href="${esc(u.releaseUrl)}" target="_blank" rel="noopener">Open Release ↗</a>`}
+            : `<a class="btn btn-primary btn-sm" href="${esc(u.releaseUrl)}" target="_blank" rel="noopener"><span>Open Release</span> ${icon('arrow-up-right')}</a>`}
           <button type="button" class="btn btn-secondary btn-sm" data-update-action="dismiss">Later</button>
         </div>
       </div>
@@ -5223,7 +5240,7 @@ function renderAppUpdatePanel() {
     ${u.downloadedPath && u.platformMode === 'linux-local' ? `<div class="muted u-text-xs">Downloaded file: <code>${esc(u.downloadedPath)}</code></div>` : ''}
     <div class="btn-row u-mt-2">
       ${actionHtml}
-      <a class="btn btn-secondary btn-sm" href="${esc(u.releaseUrl)}" target="_blank" rel="noopener">GitHub Releases ↗</a>
+      <a class="btn btn-secondary btn-sm" href="${esc(u.releaseUrl)}" target="_blank" rel="noopener"><span>GitHub Releases</span> ${icon('arrow-up-right')}</a>
     </div>
   `;
 }
@@ -5244,12 +5261,12 @@ function openUpdateConfirmDialog() {
   content.innerHTML = `
     <div class="confirm-head">
       <h3 id="updateConfirmTitle">Install HoYo Build Hub v${esc(u.latestVersion)}?</h3>
-      <button type="button" class="btn btn-secondary btn-sm" data-update-action="close-confirm">✕</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-update-action="close-confirm" aria-label="Close">${icon('x')}</button>
     </div>
     <p class="muted u-body-copy">${platformDesc}</p>
     <div class="confirm-meta">
       <span>Current: <strong>v${esc(u.currentVersion)}</strong></span>
-      <span>→</span>
+      <span>${icon('arrow-right')}</span>
       <span>New: <strong class="u-text-success">v${esc(u.latestVersion)}</strong></span>
       ${u.downloadedBytes ? `<span class="muted">(${esc(formatBytesMB(u.downloadedBytes))})</span>` : ''}
     </div>

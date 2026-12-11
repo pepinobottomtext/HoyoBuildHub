@@ -98,7 +98,7 @@
               </span>
               <input type="text" id="homeGlobalSearch" autocomplete="off" placeholder="Jump to any character across HSR, ZZZ &amp; Genshin..." aria-label="Quick search any character" />
               <span class="search-kbd-hint" id="homeSearchKbd" aria-hidden="true">/</span>
-              <button type="button" class="search-clear-btn hidden" id="homeSearchClearBtn" title="Clear search" aria-label="Clear search">✕</button>
+              <button type="button" class="search-clear-btn hidden" id="homeSearchClearBtn" title="Clear search" aria-label="Clear search"><svg class="ui-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
               <div class="home-search-results hidden" id="homeSearchResults"></div>
             </div>
             <div class="home-hero-quick-links">
@@ -129,9 +129,11 @@
 
         <div class="filter-bar">
           <div class="search-wrap catalog-search-wrap">
-            <span class="search-icon" aria-hidden="true">⌕</span>
+            <span class="search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </span>
             <input type="text" id="searchInput" autocomplete="off" placeholder="Search character, role, weapon, or set..." aria-label="Search characters in catalog" />
-            <button type="button" class="search-clear-btn hidden" id="catalogSearchClearBtn" title="Clear search" aria-label="Clear search">✕</button>
+            <button type="button" class="search-clear-btn hidden" id="catalogSearchClearBtn" title="Clear search" aria-label="Clear search"><svg class="ui-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
 
           <div class="seg-group" id="raritySegGroup" aria-label="Rarity filter">
@@ -155,7 +157,8 @@
           </div>
 
           <button type="button" class="toggle-chip" id="curatedOnlyBtn" title="Show only characters with detailed curated meta guides">
-            ★ Meta Guides Only
+            <svg class="ui-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="currentColor"/></svg>
+            <span>Meta Guides Only</span>
           </button>
         </div>
 
