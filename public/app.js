@@ -93,7 +93,7 @@ const state = {
   _homeDirty: true,
   update: {
     state: 'idle',
-    currentVersion: '1.3.1',
+    currentVersion: '1.3.2',
     latestVersion: null,
     assetSize: 0,
     downloadedBytes: 0,

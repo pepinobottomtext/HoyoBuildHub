@@ -2,6 +2,12 @@
 
 All notable changes to **HoYo Build Hub** are documented in this file.
 
+## [1.3.2] - 2026-12-12
+
+### New Features
+- **Equipment Hover Tooltips (All 3 Games):** Hovering over any weapon (*Weapons*, *Light Cones*, *W-Engines*) or gear set (*Artifacts*, *Cavern Relics*, *Planar Ornaments*, *Drive Discs*) across *Build Guide*, *My Build & Ranking*, *Relics / Substat Roll Map*, *Catalog*, *Favorites*, and *Command Center* now displays a theme-aware desktop tooltip with max-level stats (Lv.90 / Lv.80 / Lv.60), passive descriptions (`R1` / `S1` / `O1`), and `2pc` / `4pc` set bonuses (including composite `2pc + 2pc` combos).
+- **Local Disk Caching & Sync Enrichment:** Added `GET /api/equipment-detail` backed by `server/equipment_info.js` with persistent local caching (`equipment-details.json`) and automatic enrichment during catalog sync for instant offline tooltips.
+
 ## [1.3.1] - 2026-12-11
 
 ### UI / UX Polish & Fixes
