@@ -13,6 +13,7 @@ import { fetchEnkaProfile } from './enka.js';
 import { syncOpenSourceCatalog } from './sync.js';
 import { captureAndOcr, ocrFromBase64 } from './ocr.js';
 import { serveCachedImage } from './img_cache.js';
+import { getEquipmentDetail } from './equipment_info.js';
 import {
   getUpdateStatus,
   checkForUpdates,
@@ -105,6 +106,19 @@ const server = http.createServer(async (req, res) => {
         getCacheStats()
       ]);
       return sendJson(res, 200, { characters, equipment, syncMeta, userData, stats });
+    }
+
+    if (pathname === '/api/equipment-detail' && req.method === 'GET') {
+      const game = String(url.searchParams.get('game') || '').trim().toLowerCase();
+      const kind = String(url.searchParams.get('kind') || '').trim().toLowerCase();
+      const name = String(url.searchParams.get('name') || '').trim();
+      const id = String(url.searchParams.get('id') || '').trim();
+      if (!game || !kind || (!name && !id)) {
+        return sendJson(res, 400, { error: 'game, kind, and name or id are required' });
+      }
+      const { equipment } = await getFullCatalog();
+      const item = await getEquipmentDetail({ game, kind, name, id, equipmentCatalog: equipment });
+      return sendJson(res, 200, { ok: true, item });
     }
 
     if (pathname === '/api/favorites/toggle' && req.method === 'POST') {

@@ -2,6 +2,13 @@ import { writeSyncedCharacters } from './store.js';
 import { fetchFribbelsHsrBuilds } from './fribbels.js';
 import { fetchGenshinHelperTeamBuilds } from './gi_helper.js';
 import { fetchZzzOptimizerBuilds } from './zzz_optimizer.js';
+import {
+  GI_PROP_LABELS,
+  cleanRichText,
+  formatHsrLcPassive,
+  computeHsrLcLv80Stats,
+  formatZzzStatProp
+} from './equipment_info.js';
 
 const USER_AGENT = 'HoYoBuildHub/1.0 (+open-source-sync)';
 
@@ -123,6 +130,7 @@ export async function syncOpenSourceCatalog() {
         name: w.name,
         rarity: Number(w.rank || 3),
         equipClass: wType,
+        substatLabel: GI_PROP_LABELS[w.specialProp]?.label || '',
         icon: w.icon ? `https://gi.yatta.moe/assets/UI/${w.icon}.png` : ''
       });
     }
@@ -135,8 +143,11 @@ export async function syncOpenSourceCatalog() {
       const setId = String(art.id || id);
       const maxStar = Array.isArray(art.levelList) ? Math.max(...art.levelList) : 5;
       const setIcon = art.icon ? `https://gi.yatta.moe/assets/UI/reliquary/${art.icon}.png` : '';
-      equipment.genshin.primarySets.push({ id: setId, name: `${art.name} (4pc)`, baseName: art.name, rarity: maxStar, icon: setIcon });
-      equipment.genshin.secondarySets.push({ id: setId, name: `${art.name} (2pc)`, baseName: art.name, rarity: maxStar, icon: setIcon });
+      const affixes = Object.values(art.affixList || {}).map((t) => cleanRichText(t));
+      const bonus2pc = affixes[0] || '';
+      const bonus4pc = affixes[1] || '';
+      equipment.genshin.primarySets.push({ id: setId, name: `${art.name} (4pc)`, baseName: art.name, rarity: maxStar, icon: setIcon, bonus2pc, bonus4pc });
+      equipment.genshin.secondarySets.push({ id: setId, name: `${art.name} (2pc)`, baseName: art.name, rarity: maxStar, icon: setIcon, bonus2pc, bonus4pc });
     }
     equipment.genshin.primarySets.sort((a, b) => b.rarity - a.rarity || a.baseName.localeCompare(b.baseName));
     equipment.genshin.secondarySets.sort((a, b) => b.rarity - a.rarity || a.baseName.localeCompare(b.baseName));
@@ -231,24 +242,33 @@ export async function syncOpenSourceCatalog() {
   // 2. HONKAI: STAR RAIL — StarRailRes + Fribbels Real Builds & Teams
   // =========================================================================
   try {
-    const [hsrChars, hsrLcs, hsrRelics, hsrSkills] = await Promise.all([
+    const [hsrChars, hsrLcs, hsrRelics, hsrSkills, hsrLcRanks, hsrLcPromos] = await Promise.all([
       fetchJson('https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/characters.json'),
       fetchJson('https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/light_cones.json'),
       fetchJson('https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/relic_sets.json'),
-      fetchJson('https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/character_skills.json').catch(() => ({}))
+      fetchJson('https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/character_skills.json').catch(() => ({})),
+      fetchJson('https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/light_cone_ranks.json').catch(() => ({})),
+      fetchJson('https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/light_cone_promotions.json').catch(() => ({}))
     ]);
 
     const lcSeen = new Set();
     for (const [id, lc] of Object.entries(hsrLcs || {})) {
       if (!lc?.name || lcSeen.has(lc.name)) continue;
       lcSeen.add(lc.name);
+      const lcId = String(lc.id || id);
       const pathName = HSR_PATH_MAP[lc.path] || lc.path || '';
+      const stats = computeHsrLcLv80Stats(hsrLcPromos?.[lcId]);
+      const { passiveName, passiveDesc, passiveDescMax } = formatHsrLcPassive(hsrLcRanks?.[lcId]);
       equipment.hsr.weapons.push({
-        id: String(lc.id || id),
+        id: lcId,
         name: lc.name,
         rarity: Number(lc.rarity || 3),
         equipClass: pathName,
-        icon: lc.icon ? `https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/${lc.icon}` : ''
+        icon: lc.icon ? `https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/${lc.icon}` : '',
+        stats,
+        passiveName,
+        passiveDesc,
+        passiveDescMax
       });
     }
     equipment.hsr.weapons.sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
@@ -258,11 +278,14 @@ export async function syncOpenSourceCatalog() {
       const setId = String(rs.id || id);
       const numId = Number(setId || 0);
       const setIcon = rs.icon ? `https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/${rs.icon}` : '';
+      const descs = Array.isArray(rs.desc) ? rs.desc.map((t) => cleanRichText(t)) : [];
+      const bonus2pc = descs[0] || '';
+      const bonus4pc = descs[1] || '';
       if (numId >= 300) {
-        equipment.hsr.secondarySets.push({ id: setId, name: `${rs.name} (2pc)`, baseName: rs.name, rarity: 5, icon: setIcon });
+        equipment.hsr.secondarySets.push({ id: setId, name: `${rs.name} (2pc)`, baseName: rs.name, rarity: 5, icon: setIcon, isPlanar: true, bonus2pc, bonus4pc: '' });
       } else {
-        equipment.hsr.primarySets.push({ id: setId, name: `${rs.name} (4pc)`, baseName: rs.name, rarity: 5, icon: setIcon });
-        equipment.hsr.primarySets.push({ id: setId, name: `${rs.name} (2pc)`, baseName: rs.name, rarity: 5, icon: setIcon });
+        equipment.hsr.primarySets.push({ id: setId, name: `${rs.name} (4pc)`, baseName: rs.name, rarity: 5, icon: setIcon, bonus2pc, bonus4pc });
+        equipment.hsr.primarySets.push({ id: setId, name: `${rs.name} (2pc)`, baseName: rs.name, rarity: 5, icon: setIcon, bonus2pc, bonus4pc });
       }
     }
     equipment.hsr.primarySets.sort((a, b) => a.name.localeCompare(b.name));
@@ -364,13 +387,15 @@ export async function syncOpenSourceCatalog() {
   // 3. ZENLESS ZONE ZERO — EnkaNetwork/API-docs (Roster + W-Engines + Drive Discs)
   // =========================================================================
   try {
-    const [zzzChars, zzzWeps, zzzEq, zzzLoc] = await Promise.all([
+    const [zzzChars, zzzWeps, zzzEq, zzzLoc, zzzOptWeps] = await Promise.all([
       fetchJson('https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/zzz/avatars.json'),
       fetchJson('https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/zzz/weapons.json'),
       fetchJson('https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/zzz/equipments.json'),
-      fetchJson('https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/zzz/locs.json')
+      fetchJson('https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/zzz/locs.json'),
+      fetchJson('https://raw.githubusercontent.com/southxpaw/zzz.optimizer/trunk/src/assets/data/wengines.json').catch(() => [])
     ]);
     const en = zzzLoc?.en || {};
+    const zzzOptWepById = new Map((Array.isArray(zzzOptWeps) ? zzzOptWeps : Object.values(zzzOptWeps || {})).map((x) => [String(x.Id), x]));
     let added = 0;
 
     const zzzWepSeen = new Set();
@@ -381,24 +406,56 @@ export async function syncOpenSourceCatalog() {
       const rawR = Number(w.Rarity || 3);
       const rarity = rawR >= 4 ? 5 : rawR === 3 ? 4 : 3;
       const wIcon = w.ImagePath ? `https://enka.network${w.ImagePath.startsWith('/') ? w.ImagePath : `/${w.ImagePath}`}` : '';
+      const ow = zzzOptWepById.get(String(id));
+      const stats = [];
+      if (ow?.BaseProperty) {
+        const s0 = formatZzzStatProp(ow.BaseProperty);
+        if (s0) stats.push({ label: `${s0.label} (Lv.60)`, value: s0.value });
+      }
+      if (ow?.RandProperty) {
+        const s1 = formatZzzStatProp(ow.RandProperty);
+        if (s1) stats.push(s1);
+      }
       equipment.zzz.weapons.push({
         id: String(id),
         name,
         rarity,
         equipClass: w.ProfessionType || '',
-        icon: wIcon
+        icon: wIcon,
+        stats
       });
     }
     equipment.zzz.weapons.sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
 
     const zzzSetSeen = new Set();
-    for (const [id, suit] of Object.entries(zzzEq?.Suits || {})) {
+    const zzzSuitEntries = Object.entries(zzzEq?.Suits || {});
+    const zzzSuitBonuses = new Map();
+    await Promise.all(
+      zzzSuitEntries.map(async ([id]) => {
+        try {
+          const d = await fetchJson(
+            `https://raw.githubusercontent.com/southxpaw/zzz.optimizer/trunk/src/assets/data/equipment/${id}.json`,
+            6000
+          );
+          if (d) {
+            zzzSuitBonuses.set(String(id), {
+              bonus2pc: cleanRichText(d.Desc2 || ''),
+              bonus4pc: cleanRichText(d.Desc4 || '')
+            });
+          }
+        } catch {
+          // Optional enrichment
+        }
+      })
+    );
+    for (const [id, suit] of zzzSuitEntries) {
       const name = suit?.Name ? en[suit.Name] || '' : '';
       if (!name || name.startsWith('EquipmentSuit_') || zzzSetSeen.has(name)) continue;
       zzzSetSeen.add(name);
       const sIcon = suit.Icon ? `https://enka.network${suit.Icon.startsWith('/') ? suit.Icon : `/${suit.Icon}`}` : '';
-      equipment.zzz.primarySets.push({ id: String(id), name: `${name} (4pc)`, baseName: name, rarity: 5, icon: sIcon });
-      equipment.zzz.secondarySets.push({ id: String(id), name: `${name} (2pc)`, baseName: name, rarity: 5, icon: sIcon });
+      const bonus = zzzSuitBonuses.get(String(id)) || { bonus2pc: '', bonus4pc: '' };
+      equipment.zzz.primarySets.push({ id: String(id), name: `${name} (4pc)`, baseName: name, rarity: 5, icon: sIcon, bonus2pc: bonus.bonus2pc, bonus4pc: bonus.bonus4pc });
+      equipment.zzz.secondarySets.push({ id: String(id), name: `${name} (2pc)`, baseName: name, rarity: 5, icon: sIcon, bonus2pc: bonus.bonus2pc, bonus4pc: bonus.bonus4pc });
     }
     equipment.zzz.primarySets.sort((a, b) => a.baseName.localeCompare(b.baseName));
     equipment.zzz.secondarySets.sort((a, b) => a.baseName.localeCompare(b.baseName));
