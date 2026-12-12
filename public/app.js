@@ -5716,7 +5716,17 @@ function initEquipmentTooltip() {
 
   document.addEventListener('pointerover', (e) => {
     const anchor = e.target?.closest?.('[data-eq-tip]');
-    if (!anchor) return;
+    if (!anchor) {
+      if (activeAnchor || showTimer) {
+        clearTimeout(showTimer);
+        showTimer = null;
+        if (activeAnchor) {
+          clearTimeout(hideTimer);
+          hideTimer = setTimeout(hideNow, 50);
+        }
+      }
+      return;
+    }
     if (anchor === activeAnchor) {
       clearTimeout(hideTimer);
       return;
@@ -5725,6 +5735,7 @@ function initEquipmentTooltip() {
     clearTimeout(showTimer);
     const delay = tipEl.classList.contains('hidden') ? 130 : 25;
     showTimer = setTimeout(() => {
+      showTimer = null;
       if (document.contains(anchor)) showForAnchor(anchor);
     }, delay);
   });
@@ -5736,11 +5747,15 @@ function initEquipmentTooltip() {
     const into = e.relatedTarget?.closest?.('[data-eq-tip]');
     if (into === leaving) return;
     clearTimeout(showTimer);
+    showTimer = null;
     if (!into) {
-      hideTimer = setTimeout(hideNow, 75);
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(hideNow, 50);
     }
   });
 
+  document.addEventListener('pointerleave', hideNow);
+  window.addEventListener('blur', hideNow);
   window.addEventListener('scroll', hideNow, { passive: true, capture: true });
   document.addEventListener('mousedown', hideNow, true);
   document.addEventListener('keydown', (e) => {

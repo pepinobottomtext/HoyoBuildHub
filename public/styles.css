@@ -6654,6 +6654,10 @@ input[data-stat]::-webkit-outer-spin-button {
   animation: eqTipIn 0.12s var(--ease);
 }
 
+.eq-tooltip.hidden {
+  display: none !important;
+}
+
 @keyframes eqTipIn {
   from { opacity: 0; transform: translateY(3px); }
   to { opacity: 1; transform: translateY(0); }
