@@ -90,6 +90,7 @@ const state = {
   draftBuild: null,
   piecesEditMode: false,
   enkaResponse: null,
+  recoveryNotified: false,
   _homeDirty: true,
   update: {
     state: 'idle',
@@ -552,6 +553,10 @@ async function bootstrap() {
   state.stats = data.stats || state.stats;
   syncEnkaUidInput();
   renderAll();
+  if (data.recoveredBackupFile && !state.recoveryNotified) {
+    state.recoveryNotified = true;
+    showToast(`Some saved data was unreadable. The original file was kept as ${data.recoveredBackupFile}`);
+  }
 }
 
 function syncEnkaUidInput() {
@@ -4948,11 +4953,11 @@ function initEvents() {
       await bootstrap();
       out.innerHTML = `
         <div class="info-callout u-mb0">
-          <strong>Sync complete!</strong> Total catalog: ${res.totalCharacters} characters.<br/>
+          <strong>${res.ok ? 'Sync complete!' : 'No source reachable: existing catalog kept.'}</strong> Total catalog: ${res.totalCharacters} characters.<br/>
           ${res.sources.map((s) => `• ${esc(s.name)}: ${s.status === 'ok' ? `${s.count} loaded` : `error (${esc(s.error)})`}`).join('<br/>')}
         </div>
       `;
-      showToast('Open-source dataset updated!');
+      showToast(res.ok ? 'Open-source dataset updated!' : 'Sync failed: check your internet connection.');
     } catch (err) {
       out.innerHTML = `<div class="error-callout">${esc(err.message)}</div>`;
     } finally {

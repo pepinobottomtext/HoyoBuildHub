@@ -4,7 +4,8 @@
   "description": "Web app locale leggera per guide build, team, preferiti, importazione UID Enka.Network e ranking B-SSS+ per Honkai: Star Rail, Zenless Zone Zero e Genshin Impact.",
   "type": "module",
   "scripts": {
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node --test tests/*.test.js"
   },
   "engines": {
     "node": ">=20.0.0"

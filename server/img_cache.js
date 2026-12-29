@@ -39,10 +39,16 @@ function releaseSlot() {
   }
 }
 
+// SVG is excluded on purpose: it can carry scripts that would run on the app's own origin
+const RASTER_EXTENSIONS = ['.png', '.webp', '.jpg', '.jpeg'];
+
+function isRasterContentType(contentType) {
+  return contentType === 'application/octet-stream' || /^image\/(?!svg)/.test(contentType);
+}
+
 function guessContentType(ext) {
   if (ext === '.webp') return 'image/webp';
   if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
-  if (ext === '.svg') return 'image/svg+xml';
   return 'image/png';
 }
 
@@ -67,8 +73,9 @@ async function fetchUpstream(urlStr) {
         }
         const buf = Buffer.from(await res.arrayBuffer());
         if (!buf.length) throw new Error('Empty image body');
-        const ct = (res.headers.get('content-type') || 'image/png').split(';')[0].trim();
-        return { ok: true, status: 200, buf, contentType: ct };
+        const contentType = (res.headers.get('content-type') || 'image/png').split(';')[0].trim().toLowerCase();
+        if (!isRasterContentType(contentType)) return { ok: false, status: 415 };
+        return { ok: true, status: 200, buf };
       } catch (err) {
         lastErr = err;
         if (attempt === 0) await new Promise((r) => setTimeout(r, 220));
@@ -97,7 +104,12 @@ export async function serveCachedImage(res, rawUrl) {
   }
 
   const extMatch = path.extname(parsed.pathname).toLowerCase();
-  const ext = ['.png', '.webp', '.jpg', '.jpeg', '.svg'].includes(extMatch) ? extMatch : '.png';
+  if (extMatch === '.svg') {
+    res.writeHead(415);
+    res.end('Unsupported image type');
+    return;
+  }
+  const ext = RASTER_EXTENSIONS.includes(extMatch) ? extMatch : '.png';
   const hash = crypto.createHash('sha1').update(parsed.href).digest('hex');
   const cachePath = path.join(IMG_CACHE_DIR, `${hash}${ext}`);
 
@@ -123,20 +135,23 @@ export async function serveCachedImage(res, rawUrl) {
   let promise = inFlight.get(parsed.href);
   if (!promise) {
     promise = (async () => {
-      const result = await fetchUpstream(parsed.href);
-      if (result.ok && result.buf?.length) {
-        const tmp = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
-        try {
-          await fs.writeFile(tmp, result.buf);
-          await fs.rename(tmp, cachePath);
-        } catch {
-          await fs.unlink(tmp).catch(() => {});
+      try {
+        const result = await fetchUpstream(parsed.href);
+        if (result.ok && result.buf?.length) {
+          const tmp = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
+          try {
+            await fs.writeFile(tmp, result.buf);
+            await fs.rename(tmp, cachePath);
+          } catch {
+            await fs.unlink(tmp).catch(() => {});
+          }
         }
+        return result;
+      } finally {
+        inFlight.delete(parsed.href);
       }
-      return result;
     })();
     inFlight.set(parsed.href, promise);
-    promise.finally(() => inFlight.delete(parsed.href));
   }
 
   try {
@@ -147,7 +162,7 @@ export async function serveCachedImage(res, rawUrl) {
       return;
     }
     res.writeHead(200, {
-      'Content-Type': result.contentType || guessContentType(ext),
+      'Content-Type': guessContentType(ext),
       'Content-Length': result.buf.length,
       'Cache-Control': 'public, max-age=2592000, immutable'
     });

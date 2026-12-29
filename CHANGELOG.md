@@ -2,6 +2,21 @@
 
 All notable changes to **HoYo Build Hub** are documented in this file.
 
+## [Unreleased]
+
+### Reliability & Data Safety
+- **Offline Crash:** An unreachable character or equipment icon no longer terminates the local server.
+- **Catalog Preserved on Failed Sync:** When a data source is unreachable, the previously synced roster, equipment, and guides are kept instead of being replaced with empty data.
+- **User Data Protection:** Unreadable user data is never silently reset: the original file is kept as `user-data.recovered-<timestamp>.json` and the app shows a notice. Overlapping saves no longer overwrite each other.
+- **Validated Input:** Builds, custom guides, and JSON backups are validated before being stored; an invalid backup is rejected as a whole and leaves the current data unchanged.
+
+### Security
+- **Local API Protection:** The local server only accepts requests from the app itself, blocking cross-site requests and DNS rebinding.
+- **Image Proxy:** SVG and non-image responses are no longer served from the app origin.
+
+### Development
+- Added automated tests (`npm test`, no extra dependencies).
+
 ## [1.3.2] - 2026-12-12
 
 ### New Features

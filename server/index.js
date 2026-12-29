@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import {
   getFullCatalog,
   readUserData,
-  writeUserData,
+  updateUserData,
+  getRecoveredBackupFile,
   getCacheStats,
   readSyncedCharacters
 } from './store.js';
@@ -22,6 +23,14 @@ import {
   installDownloadedUpdate,
   cleanupStaleUpdates
 } from './updater.js';
+import { isTrustedLocalRequest } from './request_guard.js';
+import {
+  isPlainObject,
+  isValidCharacterId,
+  normalizeBuild,
+  normalizeGuide,
+  normalizeUserData
+} from './user_data_schema.js';
 import { evaluateBuild } from '../shared/scoring.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +52,13 @@ const MIME = {
   '.woff2': 'font/woff2'
 };
 
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
@@ -57,11 +73,19 @@ async function readBody(req, maxBytes = 2 * 1024 * 1024) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > maxBytes) throw new Error('Payload too large');
+    if (size > maxBytes) throw new HttpError(413, 'Payload too large');
     chunks.push(chunk);
   }
   const raw = Buffer.concat(chunks).toString('utf8');
-  return raw ? JSON.parse(raw) : {};
+  if (!raw) return {};
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, 'Invalid JSON body');
+  }
+  if (!isPlainObject(body)) throw new HttpError(400, 'JSON body must be an object');
+  return body;
 }
 
 async function serveStatic(res, rootDir, relPath) {
@@ -88,7 +112,18 @@ async function serveStatic(res, rootDir, relPath) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  if (!isTrustedLocalRequest(req)) {
+    return sendJson(res, 403, { error: 'Request origin not allowed' });
+  }
+
+  let url;
+  try {
+    url = new URL(req.url, `http://${req.headers.host}`);
+  } catch {
+    return sendJson(res, 400, { error: 'Invalid URL' });
+  }
   const pathname = url.pathname;
 
   try {
@@ -105,7 +140,14 @@ const server = http.createServer(async (req, res) => {
         getFullCatalog(userData),
         getCacheStats()
       ]);
-      return sendJson(res, 200, { characters, equipment, syncMeta, userData, stats });
+      return sendJson(res, 200, {
+        characters,
+        equipment,
+        syncMeta,
+        userData,
+        stats,
+        recoveredBackupFile: getRecoveredBackupFile()
+      });
     }
 
     if (pathname === '/api/equipment-detail' && req.method === 'GET') {
@@ -123,35 +165,29 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/favorites/toggle' && req.method === 'POST') {
       const { characterId } = await readBody(req);
-      if (!characterId) return sendJson(res, 400, { error: 'characterId is required' });
-      const userData = await readUserData();
-      const idx = userData.favorites.indexOf(characterId);
-      let isFavorite;
-      if (idx === -1) {
-        userData.favorites.push(characterId);
-        isFavorite = true;
-      } else {
-        userData.favorites.splice(idx, 1);
-        isFavorite = false;
+      if (!isValidCharacterId(characterId)) {
+        return sendJson(res, 400, { error: 'A valid characterId is required' });
       }
-      await writeUserData(userData);
-      return sendJson(res, 200, { isFavorite, favorites: userData.favorites });
+      const { favorites } = await updateUserData((userData) => {
+        const idx = userData.favorites.indexOf(characterId);
+        if (idx === -1) userData.favorites.push(characterId);
+        else userData.favorites.splice(idx, 1);
+      });
+      return sendJson(res, 200, { isFavorite: favorites.includes(characterId), favorites });
     }
 
     if (pathname === '/api/builds' && req.method === 'POST') {
       const { characterId, build, addToFavorites = true } = await readBody(req);
-      if (!characterId || !build) {
-        return sendJson(res, 400, { error: 'characterId and build are required' });
+      const normalizedBuild = normalizeBuild(build);
+      if (!isValidCharacterId(characterId) || !normalizedBuild) {
+        return sendJson(res, 400, { error: 'A valid characterId and build are required' });
       }
-      const userData = await readUserData();
-      userData.builds[characterId] = {
-        ...build,
-        updatedAt: new Date().toISOString()
-      };
-      if (addToFavorites && !userData.favorites.includes(characterId)) {
-        userData.favorites.push(characterId);
-      }
-      await writeUserData(userData);
+      const userData = await updateUserData((current) => {
+        current.builds[characterId] = { ...normalizedBuild, updatedAt: new Date().toISOString() };
+        if (addToFavorites && !current.favorites.includes(characterId)) {
+          current.favorites.push(characterId);
+        }
+      });
       const { characters } = await getFullCatalog();
       const ch = characters.find((c) => c.id === characterId);
       const evaluation = ch ? evaluateBuild(ch, userData.builds[characterId]) : null;
@@ -164,28 +200,37 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/api/builds/') && req.method === 'DELETE') {
-      const characterId = decodeURIComponent(pathname.slice('/api/builds/'.length));
-      const userData = await readUserData();
-      delete userData.builds[characterId];
-      await writeUserData(userData);
+      let characterId;
+      try {
+        characterId = decodeURIComponent(pathname.slice('/api/builds/'.length));
+      } catch {
+        throw new HttpError(400, 'Invalid characterId');
+      }
+      await updateUserData((userData) => {
+        delete userData.builds[characterId];
+      });
       return sendJson(res, 200, { ok: true });
     }
 
     if (pathname === '/api/guides' && req.method === 'POST') {
-      const { guide } = await readBody(req);
-      if (!guide || !guide.name || !guide.game) {
-        return sendJson(res, 400, { error: 'name and game fields are required' });
+      const body = await readBody(req);
+      const guide = normalizeGuide(body.guide);
+      if (!guide) {
+        return sendJson(res, 400, { error: 'A name and a supported game are required' });
       }
       const slug = guide.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const id = guide.id || `${guide.game}-${slug}`;
-      const userData = await readUserData();
-      userData.customGuides[id] = {
-        ...guide,
-        id,
-        prydwenSlug: guide.prydwenSlug || slug,
-        source: guide.source || 'Custom Guide'
-      };
-      await writeUserData(userData);
+      if (!isValidCharacterId(id)) {
+        return sendJson(res, 400, { error: 'Invalid guide id' });
+      }
+      const userData = await updateUserData((current) => {
+        current.customGuides[id] = {
+          ...guide,
+          id,
+          prydwenSlug: guide.prydwenSlug || slug,
+          source: guide.source || 'Custom Guide'
+        };
+      });
       return sendJson(res, 200, { ok: true, id, guide: userData.customGuides[id] });
     }
 
@@ -194,9 +239,9 @@ const server = http.createServer(async (req, res) => {
       const { characters } = await getFullCatalog();
       const result = await fetchEnkaProfile(game, uid, characters);
       // Save last UID used for convenience
-      const userData = await readUserData();
-      userData.lastUid[game] = result.uid;
-      await writeUserData(userData);
+      await updateUserData((userData) => {
+        userData.lastUid[game] = result.uid;
+      });
       return sendJson(res, 200, result);
     }
 
@@ -207,7 +252,7 @@ const server = http.createServer(async (req, res) => {
         getCacheStats()
       ]);
       return sendJson(res, 200, {
-        ok: true,
+        ok: synced.sources.some((source) => source.status === 'ok'),
         sources: synced.sources,
         totalCharacters: characters.length,
         syncMeta,
@@ -256,18 +301,22 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/backup/import' && req.method === 'POST') {
       const incoming = await readBody(req);
-      if (!incoming || typeof incoming !== 'object') {
-        return sendJson(res, 400, { error: 'Invalid JSON backup' });
+      const { data: backup, issues } = normalizeUserData(incoming);
+      if (issues.length) {
+        return sendJson(res, 400, { error: `Invalid backup, nothing was imported: ${issues.slice(0, 3).join('; ')}` });
       }
-      const current = await readUserData();
-      const merged = {
-        favorites: Array.isArray(incoming.favorites) ? incoming.favorites : current.favorites,
-        builds: { ...current.builds, ...(incoming.builds || {}) },
-        customGuides: { ...current.customGuides, ...(incoming.customGuides || {}) },
-        lastUid: { ...current.lastUid, ...(incoming.lastUid || {}) }
-      };
-      await writeUserData(merged);
-      return sendJson(res, 200, { ok: true, userData: merged });
+      if (!['favorites', 'builds', 'customGuides', 'lastUid'].some((section) => section in incoming)) {
+        return sendJson(res, 400, { error: 'This file is not a HoYo Build Hub backup' });
+      }
+      const userData = await updateUserData((current) => {
+        if (incoming.favorites) current.favorites = backup.favorites;
+        Object.assign(current.builds, backup.builds);
+        Object.assign(current.customGuides, backup.customGuides);
+        for (const game of Object.keys(incoming.lastUid || {})) {
+          if (game in current.lastUid) current.lastUid[game] = backup.lastUid[game];
+        }
+      });
+      return sendJson(res, 200, { ok: true, userData });
     }
 
     // --- Shared ESM modules for browser ---
@@ -279,7 +328,7 @@ const server = http.createServer(async (req, res) => {
     const target = pathname === '/' ? 'index.html' : pathname.slice(1);
     return serveStatic(res, PUBLIC_DIR, target);
   } catch (err) {
-    return sendJson(res, 500, { error: err.message || 'Internal server error' });
+    return sendJson(res, err.status || 500, { error: err.message || 'Internal server error' });
   }
 });
 

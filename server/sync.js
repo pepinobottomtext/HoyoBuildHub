@@ -1,4 +1,4 @@
-import { writeSyncedCharacters } from './store.js';
+import { readSyncedCharacters, writeSyncedCharacters } from './store.js';
 import { fetchFribbelsHsrBuilds } from './fribbels.js';
 import { fetchGenshinHelperTeamBuilds } from './gi_helper.js';
 import { fetchZzzOptimizerBuilds } from './zzz_optimizer.js';
@@ -91,6 +91,57 @@ const ZZZ_ELEMENT_MAP = {
   Lumen: 'Lumen',
   Wind: 'Wind'
 };
+
+const EQUIPMENT_LISTS = ['weapons', 'primarySets', 'secondarySets'];
+
+/**
+ * Fills whatever a failed source left empty with the previously synced data, game by game,
+ * so a partial outage never removes rosters, equipment or guides that were already available.
+ */
+export function mergeWithPreviousCatalog(fresh, previous) {
+  const characters = [];
+  const equipment = {};
+
+  for (const game of Object.keys(fresh.equipment)) {
+    const freshCharacters = fresh.characters.filter((character) => character.game === game);
+    const previousCharacters = (previous?.characters || []).filter((character) => character.game === game);
+
+    if (!freshCharacters.length) {
+      characters.push(...previousCharacters);
+    } else if (freshCharacters.some((character) => character.build)) {
+      characters.push(...freshCharacters);
+    } else {
+      // The roster was refreshed but its guide source failed: carry the known guides over
+      const previousById = new Map(previousCharacters.map((character) => [character.id, character]));
+      for (const character of freshCharacters) {
+        const known = previousById.get(character.id);
+        characters.push(
+          known?.build
+            ? {
+                ...character,
+                role: known.role,
+                guideUrl: known.guideUrl,
+                hasGuide: known.hasGuide,
+                source: known.source,
+                build: known.build,
+                altBuilds: known.altBuilds,
+                teams: known.teams
+              }
+            : character
+        );
+      }
+    }
+
+    equipment[game] = Object.fromEntries(
+      EQUIPMENT_LISTS.map((list) => {
+        const freshList = fresh.equipment[game][list];
+        return [list, freshList.length ? freshList : previous?.equipment?.[game]?.[list] || []];
+      })
+    );
+  }
+
+  return { characters, equipment };
+}
 
 /**
  * Syncs complete open-source rosters, equipment databases, AND verified real community builds:
@@ -521,11 +572,16 @@ export async function syncOpenSourceCatalog() {
     sources.push({ name: 'EnkaNetwork/API-docs (Zenless Zone Zero)', status: 'error', error: err.message });
   }
 
+  const previous = await readSyncedCharacters();
+  // Nothing was reachable (e.g. offline): keep the stored catalog and its date, so the next start retries
+  if (!sources.some((source) => source.status === 'ok')) {
+    return { ...previous, sources };
+  }
+
   const payload = {
     updatedAt: new Date().toISOString(),
     sources,
-    characters,
-    equipment
+    ...mergeWithPreviousCatalog({ characters, equipment }, previous)
   };
   await writeSyncedCharacters(payload);
   return payload;
