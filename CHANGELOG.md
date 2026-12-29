@@ -28,6 +28,8 @@ All notable changes to **HoYo Build Hub** are documented in this file.
 
 ### Development
 - Added automated tests (`npm test`, no extra dependencies).
+- Split `public/app.js` into focused modules under `public/js/` and moved the download helpers repeated across the sync modules to `server/source_helpers.js`, with no change in behavior.
+- Added a GitHub Actions workflow that runs the tests and builds the Linux and Windows packages.
 - `npm run build:linux` no longer ends with an error after creating the AppImage.
 
 ## [1.3.2] - 2026-12-12

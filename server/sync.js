@@ -9,33 +9,16 @@ import {
   computeHsrLcLv80Stats,
   formatZzzStatProp
 } from './equipment_info.js';
+import { createJsonFetcher, normKey } from './source_helpers.js';
 
 const USER_AGENT = 'HoYoBuildHub/1.0 (+open-source-sync)';
-
-async function fetchJson(url, timeoutMs = 15000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-      signal: controller.signal
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const fetchJson = createJsonFetcher(USER_AGENT);
 
 function slugify(str) {
   return String(str || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-}
-
-function normKey(str) {
-  return String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 const GI_ELEMENT_MAP = {

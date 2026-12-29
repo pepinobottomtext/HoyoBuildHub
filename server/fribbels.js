@@ -11,8 +11,10 @@
  */
 
 import { readCache, writeCache } from './store.js';
+import { createJsonFetcher, normKey } from './source_helpers.js';
 
 const USER_AGENT = 'HoYoBuildHub/1.0 (+fribbels-sync)';
+const fetchJson = createJsonFetcher(USER_AGENT);
 const RAW_BASE = 'https://raw.githubusercontent.com/fribbels/hsr-optimizer/main';
 
 async function fetchText(url, timeoutMs = 15000) {
@@ -25,25 +27,6 @@ async function fetchText(url, timeoutMs = 15000) {
   } finally {
     clearTimeout(timer);
   }
-}
-
-async function fetchJson(url, timeoutMs = 15000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-      signal: controller.signal
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function normKey(s) {
-  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 function splitCamel(s) {

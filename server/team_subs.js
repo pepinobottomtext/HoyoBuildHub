@@ -1,3 +1,5 @@
+import { normKey } from './source_helpers.js';
+
 // Kit-accurate, archetype-aware character substitutes for every team across
 // Genshin Impact (131), Honkai: Star Rail (94), and Zenless Zone Zero (65).
 //
@@ -377,10 +379,6 @@ const TEAM_OVERRIDES = {
     }
   }
 };
-
-function normKey(s) {
-  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-}
 
 /**
  * Compute kit-accurate substitutes for every slot of a team while respecting:
