@@ -18,6 +18,7 @@
     "appId": "com.hoyobuildhub.app",
     "productName": "HoYo Build Hub",
     "copyright": "HoYo Build Hub",
+    "publish": null,
     "asar": true,
     "asarUnpack": [
       "app-bundle/**"

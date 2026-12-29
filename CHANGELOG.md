@@ -28,6 +28,7 @@ All notable changes to **HoYo Build Hub** are documented in this file.
 
 ### Development
 - Added automated tests (`npm test`, no extra dependencies).
+- `npm run build:linux` no longer ends with an error after creating the AppImage.
 
 ## [1.3.2] - 2026-12-12
 
