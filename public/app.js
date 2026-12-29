@@ -5366,6 +5366,11 @@ function applyUpdateState(next, { silent = false } = {}) {
     }
   }
 
+  // A failed download must be visible even when the update check ran silently at startup
+  if (state.update.state === 'error' && prevState === 'downloading') {
+    showToast(`Update error: ${state.update.error}`);
+  }
+
   if (state.update.state === 'downloading') {
     startUpdatePolling();
   } else {
@@ -5701,6 +5706,11 @@ async function handleUpdateAction(action) {
         btn.textContent = 'Confirm & Install Now';
       }
       showToast(`Install error: ${err.message}`);
+      const status = await api('/api/update/status').catch(() => null);
+      if (status) {
+        applyUpdateState(status);
+        if (status.state !== 'ready') closeUpdateConfirmDialog();
+      }
     }
   }
 }

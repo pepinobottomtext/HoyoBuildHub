@@ -20,6 +20,9 @@ All notable changes to **HoYo Build Hub** are documented in this file.
 - **Contrast & Motion:** Improved the contrast of secondary text and primary buttons, and animations follow the system reduced-motion preference.
 
 ### Security
+- **Verified Updates:** Downloaded updates are checked against the SHA-256 checksum published by GitHub, both after the download and right before installing. A file that does not match is deleted, and a release without a checksum can only be downloaded manually.
+- **Update Errors:** A failed update download is always reported, and a disk write error no longer interrupts the app.
+- **Electron 45:** The desktop app moves from Electron 35 to 45, removing its known vulnerabilities.
 - **Local API Protection:** The local server only accepts requests from the app itself, blocking cross-site requests and DNS rebinding.
 - **Image Proxy:** SVG and non-image responses are no longer served from the app origin.
 
