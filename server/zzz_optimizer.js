@@ -10,28 +10,12 @@
  * Never invents generic CRIT/ATK targets for pure Anomaly, HP, DEF, or Support agents.
  */
 
+import { createJsonFetcher, normKey } from './source_helpers.js';
+
 const USER_AGENT = 'HoYoBuildHub/1.0 (+zzz-optimizer-sync)';
+const fetchJson = createJsonFetcher(USER_AGENT);
 const SOUTHXPAW_BASE = 'https://raw.githubusercontent.com/southxpaw/zzz.optimizer/trunk/src/assets/data';
 const TONY_CHARS_URL = 'https://raw.githubusercontent.com/tony-tron/zzz-team-optimizer/main/data/characters.json';
-
-async function fetchJson(url, timeoutMs = 15000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-      signal: controller.signal
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function normKey(s) {
-  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-}
 
 const ELEMENT_DMG_LABEL = {
   Fire: 'Fire DMG%',

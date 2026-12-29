@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { INITIAL_CATALOG } from '../shared/catalog.js';
 import { TEAMS_CATALOG } from './teams_catalog.js';
 import { computeTeamSubstitutes } from './team_subs.js';
+import { DEFAULT_USER_DATA, normalizeUserData } from './user_data_schema.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = process.env.HOYO_DATA_DIR
@@ -14,41 +15,83 @@ const USER_DATA_FILE = path.join(DATA_DIR, 'user-data.json');
 const SYNCED_CATALOG_FILE = path.join(CACHE_DIR, 'synced-characters.json');
 const SEED_CATALOG_FILE = process.env.HOYO_SEED_CACHE ? path.resolve(process.env.HOYO_SEED_CACHE) : '';
 
-const DEFAULT_USER_DATA = {
-  favorites: ['hsr-acheron', 'zzz-miyabi', 'gi-neuvillette'],
-  builds: {},
-  customGuides: {},
-  lastUid: { hsr: '', zzz: '', genshin: '' }
-};
-
 async function ensureDirs() {
   await fs.mkdir(CACHE_DIR, { recursive: true });
 }
 
-export async function readUserData() {
+async function writeFileAtomic(file, content) {
   await ensureDirs();
+  const tmp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
-    const raw = await fs.readFile(USER_DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return {
-      ...DEFAULT_USER_DATA,
-      ...parsed,
-      favorites: Array.isArray(parsed.favorites) ? parsed.favorites : DEFAULT_USER_DATA.favorites,
-      builds: parsed.builds || {},
-      customGuides: parsed.customGuides || {},
-      lastUid: { ...DEFAULT_USER_DATA.lastUid, ...(parsed.lastUid || {}) }
-    };
-  } catch {
-    await writeUserData(DEFAULT_USER_DATA);
-    return structuredClone(DEFAULT_USER_DATA);
+    await fs.writeFile(tmp, content, 'utf8');
+    await fs.rename(tmp, file);
+  } catch (err) {
+    await fs.unlink(tmp).catch(() => {});
+    throw err;
   }
 }
 
-export async function writeUserData(data) {
+async function saveUserData(data) {
+  await writeFileAtomic(USER_DATA_FILE, JSON.stringify(data, null, 2));
+}
+
+let recoveredBackupFile = '';
+
+/** Name of the file holding the original data when unusable content was found during this session. */
+export function getRecoveredBackupFile() {
+  return recoveredBackupFile;
+}
+
+async function loadUserData() {
   await ensureDirs();
-  const tmp = `${USER_DATA_FILE}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(data, null, 2), 'utf8');
-  await fs.rename(tmp, USER_DATA_FILE);
+  let raw;
+  try {
+    raw = await fs.readFile(USER_DATA_FILE, 'utf8');
+  } catch (err) {
+    // Only a missing file means "new user": any other error must never lead to an overwrite
+    if (err.code === 'ENOENT') return structuredClone(DEFAULT_USER_DATA);
+    throw err;
+  }
+
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    // Reported as an unusable document by normalizeUserData
+  }
+  const { data, issues } = normalizeUserData(parsed);
+  if (issues.length) {
+    // Keep the original file untouched before saving the usable part
+    const backupFile = `user-data.recovered-${Date.now()}.json`;
+    await fs.copyFile(USER_DATA_FILE, path.join(DATA_DIR, backupFile));
+    await saveUserData(data);
+    recoveredBackupFile = backupFile;
+    console.warn(`Unusable user data found (${issues.length} issues). Original kept as ${backupFile}`);
+  }
+  return data;
+}
+
+// Every access goes through this queue: overlapping read-modify-write cycles would lose updates
+let userDataQueue = Promise.resolve();
+
+function enqueueUserDataTask(task) {
+  const result = userDataQueue.then(task);
+  userDataQueue = result.catch(() => {});
+  return result;
+}
+
+export function readUserData() {
+  return enqueueUserDataTask(loadUserData);
+}
+
+/** Applies `mutate` to the current user data and saves it, without interleaving with other updates. */
+export function updateUserData(mutate) {
+  return enqueueUserDataTask(async () => {
+    const userData = await loadUserData();
+    await mutate(userData);
+    await saveUserData(userData);
+    return userData;
+  });
 }
 
 export async function readCache(key) {
@@ -108,8 +151,7 @@ export async function readSyncedCharacters() {
 }
 
 export async function writeSyncedCharacters(payload) {
-  await ensureDirs();
-  await fs.writeFile(SYNCED_CATALOG_FILE, JSON.stringify(payload, null, 2), 'utf8');
+  await writeFileAtomic(SYNCED_CATALOG_FILE, JSON.stringify(payload, null, 2));
 }
 
 function normName(s) {
@@ -327,7 +369,8 @@ export async function getFullCatalog(existingUserData = null) {
 
   for (const [id, custom] of Object.entries(userData.customGuides || {})) {
     const base = byId.get(id) || {};
-    byId.set(id, { ...base, ...custom, id, isCustom: true, isCurated: true, hasGuide: true });
+    const teams = [...(custom.teams || []), ...(base.teams || [])];
+    byId.set(id, { ...base, ...custom, id, teams, isCustom: true, isCurated: true, hasGuide: true });
   }
 
   const characters = Array.from(byId.values());

@@ -11,13 +11,14 @@
     "build:all": "node sync-bundle.mjs && electron-builder --win nsis --linux AppImage --x64"
   },
   "devDependencies": {
-    "electron": "^35.2.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.0.12"
   },
   "build": {
     "appId": "com.hoyobuildhub.app",
     "productName": "HoYo Build Hub",
     "copyright": "HoYo Build Hub",
+    "publish": null,
     "asar": true,
     "asarUnpack": [
       "app-bundle/**"

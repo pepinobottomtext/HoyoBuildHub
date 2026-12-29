@@ -1,7 +1,10 @@
 import fs from 'node:fs/promises';
-import { createWriteStream } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { DATA_DIR } from './store.js';
 
@@ -33,6 +36,17 @@ export function compareSemver(a, b) {
     if (diff !== 0) return diff > 0 ? 1 : -1;
   }
   return 0;
+}
+
+/** GitHub publishes the checksum of every release asset as "sha256:<hex>". */
+function parseSha256Digest(digest) {
+  return /^sha256:([0-9a-f]{64})$/i.exec(String(digest || ''))?.[1].toLowerCase() || '';
+}
+
+async function hashFile(filePath) {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(filePath), hash);
+  return hash.digest('hex');
 }
 
 function getPlatformMode() {
@@ -69,6 +83,7 @@ const updateState = {
   assetName: '',
   assetUrl: '',
   assetSize: 0,
+  assetSha256: '',
   downloadedBytes: 0,
   progressPct: 0,
   speedKBps: 0,
@@ -163,6 +178,7 @@ export async function checkForUpdates() {
     updateState.assetName = asset?.name || '';
     updateState.assetUrl = asset?.browser_download_url || '';
     updateState.assetSize = Number(asset?.size || 0);
+    updateState.assetSha256 = parseSha256Digest(asset?.digest);
     updateState.checkedAt = new Date().toISOString();
 
     if (compareSemver(latestTag, currentVersion) > 0) {
@@ -171,7 +187,7 @@ export async function checkForUpdates() {
         const candidatePath = path.join(UPDATES_DIR, path.basename(asset.name));
         try {
           const st = await fs.stat(candidatePath);
-          if (st.isFile() && st.size > 0 && (!asset.size || st.size === asset.size)) {
+          if (updateState.assetSha256 && (await hashFile(candidatePath)) === updateState.assetSha256) {
             updateState.downloadedPath = candidatePath;
             updateState.downloadedBytes = st.size;
             updateState.progressPct = 100;
@@ -212,6 +228,9 @@ export async function startUpdateDownload() {
   if (updateState.state !== 'available' || !updateState.assetUrl || !updateState.assetName) {
     throw new Error('No downloadable update asset available for this platform.');
   }
+  if (!updateState.assetSha256) {
+    throw new Error('This release has no SHA-256 checksum, so it cannot be verified. Use GitHub Releases to download it.');
+  }
 
   await fs.mkdir(UPDATES_DIR, { recursive: true });
   const safeName = path.basename(updateState.assetName);
@@ -231,7 +250,6 @@ export async function startUpdateDownload() {
 
   // Run download asynchronously in background so the UI stays 100% responsive
   (async () => {
-    let ws = null;
     try {
       const res = await fetch(updateState.assetUrl, {
         headers: { 'User-Agent': `HoYoBuildHub/${updateState.currentVersion}` },
@@ -242,41 +260,31 @@ export async function startUpdateDownload() {
         throw new Error(`Download failed (HTTP ${res.status})`);
       }
 
-      const headerLen = Number(res.headers.get('content-length') || 0);
-      const totalBytes = headerLen || updateState.assetSize || 0;
+      const totalBytes = Number(res.headers.get('content-length') || 0) || updateState.assetSize;
       if (totalBytes > 0) updateState.assetSize = totalBytes;
 
-      ws = createWriteStream(partPath);
-      const reader = res.body.getReader();
-      let received = 0;
+      const hash = createHash('sha256');
       const startedAt = Date.now();
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value && value.byteLength) {
-          received += value.byteLength;
-          if (!ws.write(Buffer.from(value))) {
-            await new Promise((resolve) => ws.once('drain', resolve));
+      await pipeline(
+        Readable.fromWeb(res.body),
+        async function* trackProgress(chunks) {
+          for await (const chunk of chunks) {
+            hash.update(chunk);
+            updateState.downloadedBytes += chunk.length;
+            if (totalBytes > 0) {
+              updateState.progressPct = Math.min(99, Math.round((updateState.downloadedBytes / totalBytes) * 100));
+            }
+            const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);
+            updateState.speedKBps = Math.round(updateState.downloadedBytes / 1024 / elapsedSec);
+            yield chunk;
           }
-          updateState.downloadedBytes = received;
-          if (totalBytes > 0) {
-            updateState.progressPct = Math.min(99, Math.round((received / totalBytes) * 100));
-          }
-          const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);
-          updateState.speedKBps = Math.round(received / 1024 / elapsedSec);
-        }
-      }
+        },
+        createWriteStream(partPath),
+        { signal: controller.signal }
+      );
 
-      await new Promise((resolve, reject) => {
-        ws.end((err) => (err ? reject(err) : resolve()));
-      });
-      ws = null;
-
-      // Verify downloaded file size
-      const st = await fs.stat(partPath);
-      if (st.size <= 0 || (totalBytes > 0 && st.size !== totalBytes)) {
-        throw new Error(`Downloaded file size mismatch (${st.size} vs ${totalBytes} bytes).`);
+      if (hash.digest('hex') !== updateState.assetSha256) {
+        throw new Error('The downloaded file does not match the published SHA-256 checksum and was deleted.');
       }
 
       await fs.rename(partPath, finalPath);
@@ -285,15 +293,9 @@ export async function startUpdateDownload() {
       }
 
       updateState.downloadedPath = finalPath;
-      updateState.downloadedBytes = st.size;
       updateState.progressPct = 100;
       updateState.state = 'ready';
     } catch (err) {
-      if (ws) {
-        try {
-          ws.destroy();
-        } catch {}
-      }
       await fs.unlink(partPath).catch(() => {});
       if (controller.signal.aborted) {
         updateState.state = 'available';
@@ -333,15 +335,17 @@ export async function installDownloadedUpdate(onRequestQuit = null) {
   }
 
   const filePath = updateState.downloadedPath;
-  const st = await fs.stat(filePath).catch(() => null);
-  if (!st || !st.isFile() || st.size <= 0) {
+  updateState.state = 'installing';
+  // The file may have changed on disk since the download: check it again right before running it
+  const fileSha256 = await hashFile(filePath).catch(() => '');
+  if (!fileSha256 || fileSha256 !== updateState.assetSha256) {
     updateState.state = 'available';
     updateState.downloadedPath = '';
-    throw new Error('Downloaded update file is missing. Please download again.');
+    await fs.unlink(filePath).catch(() => {});
+    throw new Error('The downloaded update is missing or was modified. Please download it again.');
   }
 
   const mode = getPlatformMode();
-  updateState.state = 'installing';
 
   if (mode === 'win-nsis') {
     // Launch the downloaded NSIS installer detached, then exit app so it upgrades cleanly

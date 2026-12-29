@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HoYo Build Hub — HSR · ZZZ · Genshin</title>
-  <link rel="stylesheet" href="/styles.css?v=20261212r15" />
+  <link rel="stylesheet" href="/styles.css?v=20261229r1" />
 </head>
 <body>
   <div class="app-shell">
@@ -147,7 +147,7 @@
               <span id="elementDropdownLabel">Element: All</span>
               <span class="dropdown-caret" aria-hidden="true">▾</span>
             </button>
-            <div class="dropdown-menu hidden" id="elementDropdownMenu" role="listbox"></div>
+            <div class="dropdown-menu hidden" id="elementDropdownMenu" role="listbox" aria-label="Element"></div>
           </div>
 
           <div class="seg-group" id="catalogSortGroup" aria-label="Sort characters">
@@ -175,7 +175,7 @@
             <span class="search-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </span>
-            <input type="text" id="favSearchInput" autocomplete="off" placeholder="Search favorite by name, element, weapon, or rank..." />
+            <input type="text" id="favSearchInput" aria-label="Search favorites" autocomplete="off" placeholder="Search favorite by name, element, weapon, or rank..." />
             <button type="button" class="search-clear-btn hidden" id="favSearchClearBtn" title="Clear search" aria-label="Clear search"><svg class="ui-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
 
@@ -267,14 +267,16 @@
                 </p>
               </div>
             </div>
+            <div id="customGuideList" class="custom-guide-list"></div>
             <form id="customGuideForm" class="stack-form custom-guide-form">
+              <div class="info-callout custom-guide-hint hidden" id="customGuideHint" role="status"></div>
               <div class="custom-guide-columns">
                 <div class="custom-guide-col">
                   <div class="custom-guide-col-title">Character Identity</div>
                   <div class="custom-guide-seg-row">
                     <div class="form-group">
-                      <label>Game</label>
-                      <div class="seg-group" id="customGameSeg">
+                      <span class="form-label" id="customGameLabel">Game</span>
+                      <div class="seg-group" id="customGameSeg" role="group" aria-labelledby="customGameLabel">
                         <button type="button" class="seg-btn active" data-val="hsr">HSR</button>
                         <button type="button" class="seg-btn" data-val="zzz">ZZZ</button>
                         <button type="button" class="seg-btn" data-val="genshin">Genshin</button>
@@ -282,8 +284,8 @@
                       <input type="hidden" name="game" id="customGameInput" value="hsr" />
                     </div>
                     <div class="form-group">
-                      <label>Rarity</label>
-                      <div class="seg-group" id="customRaritySeg">
+                      <span class="form-label" id="customRarityLabel">Rarity</span>
+                      <div class="seg-group" id="customRaritySeg" role="group" aria-labelledby="customRarityLabel">
                         <button type="button" class="seg-btn active" data-val="5">5★ / S-Rank</button>
                         <button type="button" class="seg-btn" data-val="4">4★ / A-Rank</button>
                       </div>
@@ -292,22 +294,22 @@
                   </div>
                   <div class="grid-2">
                     <div class="form-group">
-                      <label>Character Name</label>
-                      <input type="text" name="name" placeholder="e.g. Phainon / Yixuan / Skirk" required />
+                      <label for="customGuideName">Character Name</label>
+                      <input type="text" id="customGuideName" name="name" placeholder="e.g. Phainon / Yixuan / Skirk" required />
                     </div>
                     <div class="form-group">
-                      <label>Element / Attribute</label>
-                      <input type="text" name="element" placeholder="e.g. Quantum / Ice / Pyro" required />
+                      <label for="customGuideElement">Element / Attribute</label>
+                      <input type="text" id="customGuideElement" name="element" placeholder="e.g. Quantum / Ice / Pyro" required />
                     </div>
                   </div>
                   <div class="grid-2">
                     <div class="form-group">
-                      <label>Role</label>
-                      <input type="text" name="role" placeholder="e.g. Destruction · Hypercarry" />
+                      <label for="customGuideRole">Role</label>
+                      <input type="text" id="customGuideRole" name="role" placeholder="e.g. Destruction · Hypercarry" />
                     </div>
                     <div class="form-group">
-                      <label>Meta Tier</label>
-                      <input type="text" name="metaTier" placeholder="e.g. T0, T0.5, T1" value="T0.5" />
+                      <label for="customGuideMetaTier">Meta Tier</label>
+                      <input type="text" id="customGuideMetaTier" name="metaTier" placeholder="e.g. T0, T0.5, T1" />
                     </div>
                   </div>
                 </div>
@@ -316,22 +318,37 @@
                   <div class="custom-guide-col-title">Recommended Loadout &amp; Team</div>
                   <div class="grid-2">
                     <div class="form-group">
-                      <label>Weapons / LC / W-Engines (one per line, BiS first)</label>
-                      <textarea name="weapons" rows="4" placeholder="Signature 5★&#10;Great Alternative&#10;F2P Option"></textarea>
+                      <label for="customGuideWeapons">Weapons / LC / W-Engines (one per line, BiS first)</label>
+                      <textarea id="customGuideWeapons" name="weapons" rows="4" placeholder="Signature 5★&#10;Great Alternative&#10;F2P Option"></textarea>
                     </div>
                     <div class="form-group">
-                      <label>Recommended Sets (one per line)</label>
-                      <textarea name="sets" rows="4" placeholder="BiS Set (4pc)&#10;Alternative Set (4pc)"></textarea>
+                      <label for="customGuideSets">Recommended Sets (one per line, BiS first)</label>
+                      <textarea id="customGuideSets" name="sets" rows="4" placeholder="BiS Set (4pc)&#10;Alternative Set (4pc)"></textarea>
                     </div>
                   </div>
                   <div class="grid-2">
                     <div class="form-group">
-                      <label>Secondary Set / Planar / 2pc (optional)</label>
-                      <input type="text" name="secondarySet" placeholder="e.g. Inert Salsotto (2pc)" />
+                      <label for="customGuideSecondarySets">Secondary Sets / Planar / 2pc (one per line)</label>
+                      <textarea id="customGuideSecondarySets" name="secondarySets" rows="2" placeholder="e.g. Inert Salsotto (2pc)"></textarea>
                     </div>
                     <div class="form-group">
-                      <label>Recommended Team (comma-separated names)</label>
-                      <input type="text" name="teamMembers" placeholder="e.g. DPS, Sub-DPS, Support, Sustain" />
+                      <label for="customGuideTeamMembers">Recommended Team (comma-separated names)</label>
+                      <input type="text" id="customGuideTeamMembers" name="teamMembers" placeholder="e.g. DPS, Sub-DPS, Support, Sustain" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="custom-guide-col u-span-all">
+                  <div class="custom-guide-col-title">Stats &amp; Targets</div>
+                  <div class="grid-3" id="customGuideMainStats"></div>
+                  <div class="custom-guide-stats-layout">
+                    <div class="form-group">
+                      <label for="customGuideSubstats">Priority Substats (one per line, best first)</label>
+                      <textarea id="customGuideSubstats" name="substats" rows="6" placeholder="CRIT Rate&#10;CRIT DMG&#10;ATK%"></textarea>
+                    </div>
+                    <div>
+                      <p class="muted u-text-xs u-m0">Target Stats: fill in only the stats this character needs. Blank stats are not scored.</p>
+                      <div class="custom-guide-targets" id="customGuideTargets"></div>
                     </div>
                   </div>
                 </div>
@@ -339,7 +356,10 @@
 
               <div class="custom-guide-footer">
                 <span class="muted">Custom guides are stored locally and preserved across GitHub catalog syncs.</span>
-                <button type="submit" class="btn btn-primary">Save Guide to Catalog</button>
+                <div class="btn-row u-m0">
+                  <button type="button" class="btn btn-secondary hidden" id="cancelGuideEditBtn">Cancel Editing</button>
+                  <button type="submit" class="btn btn-primary" id="saveGuideBtn">Save Guide to Catalog</button>
+                </div>
               </div>
             </form>
           </div>
@@ -372,9 +392,18 @@
     <div class="confirm-dialog" id="updateConfirmContent"></div>
   </div>
 
+  <dialog id="actionConfirmDialog" class="confirm-dialog" aria-labelledby="actionConfirmTitle" aria-describedby="actionConfirmMessage">
+    <div class="confirm-head"><h3 id="actionConfirmTitle"></h3></div>
+    <p class="muted u-body-copy" id="actionConfirmMessage"></p>
+    <div class="confirm-actions">
+      <button type="button" class="btn btn-secondary" id="actionConfirmCancelBtn"></button>
+      <button type="button" class="btn btn-danger" id="actionConfirmAcceptBtn"></button>
+    </div>
+  </dialog>
+
   <div id="eqTooltip" class="eq-tooltip hidden" role="tooltip" aria-hidden="true"></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/app.js?v=20261212r15"></script>
+  <script type="module" src="/app.js?v=20261229r1"></script>
 </body>
 </html>

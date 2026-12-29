@@ -2,6 +2,36 @@
 
 All notable changes to **HoYo Build Hub** are documented in this file.
 
+## [Unreleased]
+
+### Reliability & Data Safety
+- **Offline Crash:** An unreachable character or equipment icon no longer terminates the local server.
+- **Catalog Preserved on Failed Sync:** When a data source is unreachable, the previously synced roster, equipment, and guides are kept instead of being replaced with empty data.
+- **User Data Protection:** Unreadable user data is never silently reset: the original file is kept as `user-data.recovered-<timestamp>.json` and the app shows a notice. Overlapping saves no longer overwrite each other.
+- **Validated Input:** Builds, custom guides, and JSON backups are validated before being stored; an invalid backup is rejected as a whole and leaves the current data unchanged.
+
+### Usability & Accessibility
+- **Delete Confirmation:** Deleting a build now asks for confirmation, and the character header and tab show the updated rank right away.
+- **Unsaved Changes Warning:** Leaving a character with unsaved build or gear edits asks whether to discard them.
+- **Custom Guide Studio:** Guides now have their own main stats, substats, and stat targets for each game. They can be edited and deleted, and saving a guide for a character already in the catalog customizes that character instead of adding a duplicate.
+- **Rank Scale:** Added the missing `B+` step.
+- **Windows OCR:** The recognized text is shown again in *My Build & Ranking*.
+- **Keyboard & Screen Readers:** Character cards, equipment pickers, and the element filter work from the keyboard; form fields have labels.
+- **Contrast & Motion:** Improved the contrast of secondary text and primary buttons, and animations follow the system reduced-motion preference.
+
+### Security
+- **Verified Updates:** Downloaded updates are checked against the SHA-256 checksum published by GitHub, both after the download and right before installing. A file that does not match is deleted, and a release without a checksum can only be downloaded manually.
+- **Update Errors:** A failed update download is always reported, and a disk write error no longer interrupts the app.
+- **Electron 45:** The desktop app moves from Electron 35 to 45, removing its known vulnerabilities.
+- **Local API Protection:** The local server only accepts requests from the app itself, blocking cross-site requests and DNS rebinding.
+- **Image Proxy:** SVG and non-image responses are no longer served from the app origin.
+
+### Development
+- Added automated tests (`npm test`, no extra dependencies).
+- Split `public/app.js` into focused modules under `public/js/` and moved the download helpers repeated across the sync modules to `server/source_helpers.js`, with no change in behavior.
+- Added a GitHub Actions workflow that runs the tests and builds the Linux and Windows packages.
+- `npm run build:linux` no longer ends with an error after creating the AppImage.
+
 ## [1.3.2] - 2026-12-12
 
 ### New Features

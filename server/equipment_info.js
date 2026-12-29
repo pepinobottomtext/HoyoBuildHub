@@ -8,8 +8,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { CACHE_DIR } from './store.js';
+import { createJsonFetcher } from './source_helpers.js';
 
 const USER_AGENT = 'HoYoBuildHub/1.3 (+equipment-info)';
+const fetchJson = createJsonFetcher(USER_AGENT, 12000);
 const DETAILS_CACHE_FILE = path.join(CACHE_DIR, 'equipment-details.json');
 
 export const GI_PROP_LABELS = {
@@ -123,21 +125,6 @@ function toPascalKey(name) {
     .split(/\s+/)
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
     .join('');
-}
-
-async function fetchJson(url, timeoutMs = 12000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-      signal: controller.signal
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 // Persistent disk cache of detailed weapon/set entries

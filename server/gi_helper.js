@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { normKey } from './source_helpers.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -23,10 +24,6 @@ const USER_AGENT = 'HoYoBuildHub/1.0 (+gi-helper-sync)';
 const TARBALL_URL =
   'https://codeload.github.com/genshin-impact-helper-team/genshin-builds/tar.gz/refs/heads/main';
 const SITE_BASE = 'https://genshin-impact-helper-team.github.io/genshin-builds/en';
-
-function normKey(s) {
-  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-}
 
 function titleFromSlug(slug) {
   return String(slug || '')
