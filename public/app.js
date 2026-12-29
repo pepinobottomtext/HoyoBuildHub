@@ -1,4 +1,10 @@
-import { GAME_META, evaluateBuild, evaluatePieces, scoreToRank } from '/shared/scoring.js';
+import { GAME_META, RANK_TIERS, evaluateBuild, evaluatePieces, scoreToRank } from '/shared/scoring.js';
+import {
+  buildGuideFromForm,
+  fillBlankFormValues,
+  findCharacterByName,
+  guideToFormValues
+} from '/shared/guide_form.js';
 
 const GAME_CARDS_INFO = [
   {
@@ -88,6 +94,8 @@ const state = {
   charReturnScrollY: 0,
   charHistory: [],
   draftBuild: null,
+  savedDraftSnapshot: '',
+  editedGuideId: null,
   piecesEditMode: false,
   enkaResponse: null,
   recoveryNotified: false,
@@ -229,6 +237,50 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
 }
 
+/** Asks to confirm an action that loses data. Resolves to true only when the user accepts. */
+function confirmAction({ title, message, acceptLabel, cancelLabel = 'Cancel' }) {
+  const dialog = $('#actionConfirmDialog');
+  if (dialog.open) return Promise.resolve(false);
+  $('#actionConfirmTitle').textContent = title;
+  $('#actionConfirmMessage').textContent = message;
+  $('#actionConfirmAcceptBtn').textContent = acceptLabel;
+  $('#actionConfirmCancelBtn').textContent = cancelLabel;
+  dialog.returnValue = '';
+  dialog.showModal();
+  $('#actionConfirmCancelBtn').focus();
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'accept'), { once: true });
+  });
+}
+
+function markDraftSaved(snapshot = JSON.stringify(state.draftBuild)) {
+  state.savedDraftSnapshot = snapshot;
+}
+
+/**
+ * Stops a navigation that would lose unsaved build edits and asks for confirmation first.
+ * Returns true when the caller must stop: `navigate` runs later if the user accepts.
+ */
+function deferForUnsavedDraft(navigate) {
+  const hasUnsavedChanges =
+    state.activeView === 'character' &&
+    state.draftBuild &&
+    JSON.stringify(state.draftBuild) !== state.savedDraftSnapshot;
+  if (!hasUnsavedChanges) return false;
+  const ch = state.characters.find((c) => c.id === state.modalCharId);
+  confirmAction({
+    title: 'Discard unsaved changes?',
+    message: `Your latest edits to ${ch?.name || 'this character'}'s build have not been saved.`,
+    acceptLabel: 'Discard Changes',
+    cancelLabel: 'Keep Editing'
+  }).then((isAccepted) => {
+    if (!isAccepted) return;
+    markDraftSaved();
+    navigate();
+  });
+  return true;
+}
+
 async function api(url, options = {}) {
   const res = await fetch(url, {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
@@ -289,6 +341,7 @@ function syncWorkspaceLayoutMode() {
 }
 
 function switchView(viewName) {
+  if (viewName !== 'character' && deferForUnsavedDraft(() => switchView(viewName))) return;
   const eqTip = $('#eqTooltip');
   if (eqTip) {
     eqTip.classList.add('hidden');
@@ -321,6 +374,7 @@ function switchView(viewName) {
 }
 
 function openGameCatalog(gameId) {
+  if (deferForUnsavedDraft(() => openGameCatalog(gameId))) return;
   state.selectedGame = gameId;
   state.catalogFilter = { search: '', rarity: 'all', element: 'all', curatedOnly: false, sort: 'default' };
   $('#searchInput').value = '';
@@ -591,6 +645,7 @@ function renderAll() {
   renderEnkaRecentImports();
   renderEnkaSupportedGames();
   renderSystemStats();
+  renderCustomGuideList();
   if (state.modalCharId) renderModalBody();
 }
 
@@ -1270,6 +1325,12 @@ function renderHomeSearchResults(query) {
 // =========================================================================
 // VIEW 2: SINGLE-GAME CATALOG VIEW
 // =========================================================================
+function closeElementDropdown() {
+  $('#elementDropdownMenu').classList.add('hidden');
+  $('#elementDropdown').classList.remove('open');
+  $('#elementDropdownBtn').setAttribute('aria-expanded', 'false');
+}
+
 function populateElementDropdown() {
   const gameChars = state.characters.filter((c) => c.game === state.selectedGame);
   const elements = [...new Set(gameChars.map((c) => c.element).filter(Boolean))].sort();
@@ -1285,10 +1346,10 @@ function populateElementDropdown() {
 
   const menu = $('#elementDropdownMenu');
   menu.innerHTML = [
-    `<button type="button" class="dropdown-item ${state.catalogFilter.element === 'all' ? 'active' : ''}" data-el-opt="all"><span>All Elements</span><span class="muted">${gameChars.length}</span></button>`,
+    `<button type="button" class="dropdown-item ${state.catalogFilter.element === 'all' ? 'active' : ''}" role="option" aria-selected="${state.catalogFilter.element === 'all'}" data-el-opt="all"><span>All Elements</span><span class="muted">${gameChars.length}</span></button>`,
     ...elements.map((el) => {
       const cnt = gameChars.filter((c) => c.element === el).length;
-      return `<button type="button" class="dropdown-item ${state.catalogFilter.element === el ? 'active' : ''}" data-el-opt="${esc(el)}"><span>${esc(el)}</span><span class="muted">${cnt}</span></button>`;
+      return `<button type="button" class="dropdown-item ${state.catalogFilter.element === el ? 'active' : ''}" role="option" aria-selected="${state.catalogFilter.element === el}" data-el-opt="${esc(el)}"><span>${esc(el)}</span><span class="muted">${cnt}</span></button>`;
     })
   ].join('');
 }
@@ -1387,11 +1448,11 @@ function renderCatalog() {
           <div class="char-identity">
             ${avatarHtml(ch, 48)}
             <div class="u-minw0">
-              <h3 class="char-title">${esc(ch.name)}</h3>
+              <h3 class="char-title"><button type="button" class="char-title-btn" data-open-guide="${esc(ch.id)}">${esc(ch.name)}</button></h3>
               <p class="char-role">${esc(ch.role || '')}</p>
             </div>
           </div>
-          <button class="fav-btn ${isFav ? 'active' : ''}" data-fav="${esc(ch.id)}" title="Toggle favorite">
+          <button class="fav-btn ${isFav ? 'active' : ''}" data-fav="${esc(ch.id)}" title="Toggle favorite" aria-label="Favorite ${esc(ch.name)}" aria-pressed="${isFav}">
             ${icon(isFav ? 'star-filled' : 'star')}
           </button>
         </div>
@@ -1400,7 +1461,7 @@ function renderCatalog() {
           <span class="badge badge-rarity-${ch.rarity}">${ch.game === 'zzz' ? (ch.rarity === 5 ? 'S-Rank' : 'A-Rank') : `${ch.rarity}★`}</span>
           <span class="badge">${esc(ch.element)}</span>
           ${ch.metaTier ? `<span class="badge badge-tier">${esc(ch.metaTier)}</span>` : ''}
-          ${ch.hasGuide ? `<span class="badge badge-curated">Verified Guide</span>` : `<span class="badge">Roster Only</span>`}
+          ${ch.isCustom ? `<span class="badge badge-tier">Custom Guide</span>` : ch.hasGuide ? `<span class="badge badge-curated">Verified Guide</span>` : `<span class="badge">Roster Only</span>`}
         </div>
 
         <div class="card-preview">
@@ -1615,6 +1676,7 @@ function getBackButtonLabel() {
 function openModal(charId, tab = 'guide', { isBack = false } = {}) {
   const ch = state.characters.find((c) => c.id === charId);
   if (!ch) return;
+  if (deferForUnsavedDraft(() => openModal(charId, tab, { isBack }))) return;
 
   if (state.activeView !== 'character') {
     state.charReturnView = state.activeView || 'home';
@@ -1630,6 +1692,7 @@ function openModal(charId, tab = 'guide', { isBack = false } = {}) {
   state.modalBuildIdx = 0;
   state.piecesEditMode = false;
   state.draftBuild = cloneOrEmptyBuild(ch, state.userData.builds[charId]);
+  markDraftSaved();
   recordRecentChar(charId);
 
   renderModalHeader(ch);
@@ -1687,6 +1750,7 @@ function renderNotesBlockHtml(notesArr, title = 'Additional Considerations') {
 }
 
 function closeModal() {
+  if (deferForUnsavedDraft(closeModal)) return;
   if (state.charHistory.length > 0) {
     const prev = state.charHistory.pop();
     openModal(prev.charId, prev.tab || 'guide', { isBack: true });
@@ -2125,7 +2189,7 @@ function buildPiecesTabHtml(ch) {
           </div>
 
           <div class="piece-edit-top">
-            <input type="text" class="piece-edit-input" list="dl-piece-sets" data-piece-set="${pIdx}" value="${esc(p.setName || '')}" placeholder="Set name..." />
+            <input type="text" class="piece-edit-input" list="dl-piece-sets" data-piece-set="${pIdx}" aria-label="Set name" value="${esc(p.setName || '')}" placeholder="Set name..." />
             <input type="number" min="0" max="${schema.maxLevel}" class="piece-edit-input" data-piece-lv="${pIdx}" value="${esc(p.level ?? schema.maxLevel)}" placeholder="e.g. ${schema.maxLevel}" title="Piece level (+0 to +${schema.maxLevel})" />
           </div>
 
@@ -2529,6 +2593,7 @@ function wirePiecesEditorEvents(ch) {
   const saveBtn = $('#savePiecesBtn');
   if (saveBtn) {
     saveBtn.addEventListener('click', async () => {
+      const draftSnapshot = JSON.stringify(state.draftBuild);
       try {
         const res = await api('/api/builds', {
           method: 'POST',
@@ -2538,6 +2603,7 @@ function wirePiecesEditorEvents(ch) {
             addToFavorites: true
           })
         });
+        markDraftSaved(draftSnapshot);
         state.userData.builds[ch.id] = res.build;
         state.userData.favorites = res.favorites;
         state.piecesEditMode = false;
@@ -3171,6 +3237,49 @@ function attachComboPicker(inputId, menuId, options, onSelect, thumbFn = null, t
   const menu = $(`#${menuId}`);
   if (!input || !menu) return;
 
+  let activeIdx = -1;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-controls', menuId);
+  input.setAttribute('aria-expanded', 'false');
+  menu.setAttribute('role', 'listbox');
+
+  const setActiveOption = (idx) => {
+    const opts = Array.from(menu.querySelectorAll('.combo-opt'));
+    activeIdx = opts.length && idx >= -1 ? idx % opts.length : opts.length - 1;
+    opts.forEach((opt, optIdx) => {
+      opt.classList.toggle('is-active', optIdx === activeIdx);
+      opt.setAttribute('aria-selected', String(optIdx === activeIdx));
+    });
+    const activeOpt = opts[activeIdx];
+    if (activeOpt) {
+      input.setAttribute('aria-activedescendant', activeOpt.id);
+      activeOpt.scrollIntoView({ block: 'nearest' });
+    } else {
+      input.removeAttribute('aria-activedescendant');
+    }
+  };
+
+  const closeMenu = () => {
+    menu.classList.add('hidden');
+    input.setAttribute('aria-expanded', 'false');
+    setActiveOption(-1);
+  };
+
+  const openMenu = (filterText) => {
+    $$('.combo-menu').forEach((m) => m.classList.add('hidden'));
+    renderMenu(filterText);
+    menu.classList.remove('hidden');
+    input.setAttribute('aria-expanded', 'true');
+    setActiveOption(-1);
+  };
+
+  const pickOption = (opt) => {
+    input.value = opt.dataset.val;
+    closeMenu();
+    onSelect(opt.dataset.val);
+  };
+
   const renderMenu = (filterText = '') => {
     const q = filterText.trim().toLowerCase();
     const matches = q
@@ -3184,14 +3293,14 @@ function attachComboPicker(inputId, menuId, options, onSelect, thumbFn = null, t
 
     let html = '';
     let lastGroup = null;
-    for (const opt of matches.slice(0, 120)) {
+    for (const [optIdx, opt] of matches.slice(0, 120).entries()) {
       if (opt.group !== lastGroup) {
         html += `<div class="combo-section">${esc(opt.group)}</div>`;
         lastGroup = opt.group;
       }
       const tipAttr = tipMeta ? eqTipAttrs(tipMeta.kind, tipMeta.game, opt.name) : '';
       html += `
-        <button type="button" class="combo-opt" data-val="${esc(opt.name)}" ${tipAttr}>
+        <button type="button" class="combo-opt" role="option" aria-selected="false" tabindex="-1" id="${menuId}Option${optIdx}" data-val="${esc(opt.name)}" ${tipAttr}>
           <span class="combo-opt-lead">
             ${thumbFn ? thumbFn(opt.name) : ''}
             <span>${esc(opt.name)}</span>
@@ -3206,24 +3315,36 @@ function attachComboPicker(inputId, menuId, options, onSelect, thumbFn = null, t
     menu.innerHTML = html;
   };
 
-  input.addEventListener('focus', () => {
-    $$('.combo-menu').forEach((m) => m.classList.add('hidden'));
-    renderMenu('');
-    menu.classList.remove('hidden');
+  input.addEventListener('focus', () => openMenu(''));
+  input.addEventListener('click', () => {
+    if (menu.classList.contains('hidden')) openMenu('');
   });
+  input.addEventListener('blur', closeMenu);
+  input.addEventListener('input', () => openMenu(input.value));
 
-  input.addEventListener('input', () => {
-    renderMenu(input.value);
-    menu.classList.remove('hidden');
+  input.addEventListener('keydown', (e) => {
+    const isOpen = !menu.classList.contains('hidden');
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!isOpen) openMenu('');
+      setActiveOption(e.key === 'ArrowDown' ? activeIdx + 1 : activeIdx <= 0 ? -2 : activeIdx - 1);
+    } else if (e.key === 'Enter' && isOpen) {
+      e.preventDefault();
+      const activeOpt = menu.querySelector('.combo-opt.is-active');
+      if (activeOpt) pickOption(activeOpt);
+      else closeMenu();
+    } else if (e.key === 'Escape' && isOpen) {
+      // Close only the list: the page-level Escape shortcut would leave the field
+      e.stopPropagation();
+      closeMenu();
+    }
   });
 
   menu.addEventListener('mousedown', (e) => {
-    const btn = e.target.closest('.combo-opt');
-    if (!btn) return;
+    // Keep the focus on the input, otherwise its blur would close the list before the selection
     e.preventDefault();
-    input.value = btn.dataset.val;
-    menu.classList.add('hidden');
-    onSelect(btn.dataset.val);
+    const opt = e.target.closest('.combo-opt');
+    if (opt) pickOption(opt);
   });
 }
 
@@ -3246,7 +3367,7 @@ function buildEvaluatorTabHtml(ch) {
           <span class="ms-slot-title">${esc(slot.label)}</span>
           ${rec[0] ? `<span class="ms-slot-rec" title="Top recommended">BiS: ${esc(rec[0])}</span>` : ''}
         </div>
-        <input type="text" class="ms-input" data-mainstat="${slot.key}" value="${esc(currentVal)}" placeholder="e.g. ${esc(rec[0] || 'ATK%')}" />
+        <input type="text" class="ms-input" aria-label="${esc(slot.label)} main stat" data-mainstat="${slot.key}" value="${esc(currentVal)}" placeholder="e.g. ${esc(rec[0] || 'ATK%')}" />
         ${quickPills ? `<div class="ms-chip-row">${quickPills}</div>` : ''}
       </div>
     `;
@@ -3286,7 +3407,7 @@ function buildEvaluatorTabHtml(ch) {
             : `<span class="stat-opt-badge">Optional</span>`}
         </div>
         <div class="stat-input-wrap">
-          <input type="text" inputmode="decimal" data-stat="${f.key}" value="${esc(formatDecimalValue(val))}" placeholder="e.g. ${esc(sampleVal)}" />
+          <input type="text" inputmode="decimal" aria-label="${esc(f.label)}" data-stat="${f.key}" value="${esc(formatDecimalValue(val))}" placeholder="e.g. ${esc(sampleVal)}" />
           ${f.unit ? `<span class="stat-unit-suffix">${esc(f.unit)}</span>` : ''}
         </div>
       </div>
@@ -3356,7 +3477,7 @@ function buildEvaluatorTabHtml(ch) {
             <div class="eval-equip-row">
               <div class="eval-equip-thumb" id="edWeaponThumb" ${d.weapon ? eqTipAttrs('weapon', ch.game, d.weapon) : ''}>${renderWeaponThumbHtml(ch.game, d.weapon)}</div>
               <div class="form-group u-grow">
-                <label>${esc(gm.weaponLabel)} <span class="muted u-text-xs">(${choices.weapons.length} options)</span></label>
+                <label for="edWeapon">${esc(gm.weaponLabel)} <span class="muted u-text-xs">(${choices.weapons.length} options)</span></label>
                 <div class="combo-wrap">
                   <input type="text" id="edWeapon" autocomplete="off" value="${esc(d.weapon)}" placeholder="Click to browse all or type to search..." />
                   <span class="combo-caret">▾</span>
@@ -3369,7 +3490,7 @@ function buildEvaluatorTabHtml(ch) {
               <div class="eval-equip-row">
                 <div class="eval-equip-thumb" id="edPrimarySetThumb" ${d.primarySet ? eqTipAttrs('set', ch.game, d.primarySet) : ''}>${renderSetThumbHtml(ch.game, d.primarySet)}</div>
                 <div class="form-group u-grow">
-                  <label>${esc(gm.setLabel)}</label>
+                  <label for="edPrimarySet">${esc(gm.setLabel)}</label>
                   <div class="combo-wrap">
                     <input type="text" id="edPrimarySet" autocomplete="off" value="${esc(d.primarySet)}" placeholder="Search any set..." />
                     <span class="combo-caret">▾</span>
@@ -3380,7 +3501,7 @@ function buildEvaluatorTabHtml(ch) {
               <div class="eval-equip-row">
                 <div class="eval-equip-thumb" id="edSecondarySetThumb" ${d.secondarySet ? eqTipAttrs('set', ch.game, d.secondarySet) : ''}>${renderSetThumbHtml(ch.game, d.secondarySet)}</div>
                 <div class="form-group u-grow">
-                  <label>${esc(gm.secondarySetLabel)}</label>
+                  <label for="edSecondarySet">${esc(gm.secondarySetLabel)}</label>
                   <div class="combo-wrap">
                     <input type="text" id="edSecondarySet" autocomplete="off" value="${esc(d.secondarySet)}" placeholder="Optional 2pc / Planar..." />
                     <span class="combo-caret">▾</span>
@@ -3639,6 +3760,7 @@ function wireEvaluatorEvents(ch) {
   });
 
   $('#saveBuildBtn').addEventListener('click', async () => {
+    const draftSnapshot = JSON.stringify(state.draftBuild);
     try {
       const res = await api('/api/builds', {
         method: 'POST',
@@ -3648,6 +3770,7 @@ function wireEvaluatorEvents(ch) {
           addToFavorites: true
         })
       });
+      markDraftSaved(draftSnapshot);
       state.userData.builds[ch.id] = res.build;
       state.userData.favorites = res.favorites;
       renderModalHeader(ch);
@@ -3661,10 +3784,18 @@ function wireEvaluatorEvents(ch) {
   const delBtn = $('#deleteBuildBtn');
   if (delBtn) {
     delBtn.addEventListener('click', async () => {
+      const isAccepted = await confirmAction({
+        title: `Delete ${ch.name}'s build?`,
+        message: 'The saved build, stats, and gear pieces will be permanently removed.',
+        acceptLabel: 'Delete Build'
+      });
+      if (!isAccepted) return;
       try {
         await api(`/api/builds/${encodeURIComponent(ch.id)}`, { method: 'DELETE' });
         delete state.userData.builds[ch.id];
         state.draftBuild = cloneOrEmptyBuild(ch, null);
+        markDraftSaved();
+        renderModalHeader(ch);
         renderAll();
         showToast(`Deleted ${ch.name}'s build.`);
       } catch (err) {
@@ -3674,7 +3805,7 @@ function wireEvaluatorEvents(ch) {
   }
 }
 
-const RANK_SCALE_STEPS = ['B', 'A', 'A+', 'S', 'S+', 'SS', 'SS+', 'SSS', 'SSS+'];
+const RANK_SCALE_STEPS = RANK_TIERS.map((tier) => tier.grade).reverse();
 
 function loadImgSafe(url) {
   return new Promise((resolve) => {
@@ -4571,15 +4702,28 @@ function initEvents() {
     menu.classList.toggle('hidden', isOpen);
     wrap.classList.toggle('open', !isOpen);
     $('#elementDropdownBtn').setAttribute('aria-expanded', String(!isOpen));
+    if (!isOpen) (menu.querySelector('.active') || menu.firstElementChild)?.focus();
+  });
+
+  $('#elementDropdownMenu').addEventListener('keydown', (e) => {
+    const items = $$('#elementDropdownMenu [data-el-opt]');
+    const currentIdx = items.indexOf(document.activeElement);
+    const nextIdx = { ArrowDown: currentIdx + 1, ArrowUp: currentIdx - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (nextIdx !== undefined) {
+      e.preventDefault();
+      items[(nextIdx + items.length) % items.length].focus();
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      closeElementDropdown();
+      if (e.key === 'Escape') $('#elementDropdownBtn').focus();
+    }
   });
 
   $('#elementDropdownMenu').addEventListener('click', (e) => {
     const item = e.target.closest('[data-el-opt]');
     if (!item) return;
     state.catalogFilter.element = item.dataset.elOpt;
-    $('#elementDropdownMenu').classList.add('hidden');
-    $('#elementDropdown').classList.remove('open');
-    $('#elementDropdownBtn').setAttribute('aria-expanded', 'false');
+    closeElementDropdown();
+    $('#elementDropdownBtn').focus();
     populateElementDropdown();
     renderCatalog();
   });
@@ -4638,21 +4782,20 @@ function initEvents() {
   $('#customGameSeg').addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
-    $('#customGameInput').value = btn.dataset.val;
-    $$('#customGameSeg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    selectSegValue('customGameSeg', 'customGameInput', btn.dataset.val);
+    renderCustomGuideStatFields(btn.dataset.val);
+    updateCustomGuideHint();
   });
 
   $('#customRaritySeg').addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
-    $('#customRarityInput').value = btn.dataset.val;
-    $$('#customRaritySeg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    selectSegValue('customRaritySeg', 'customRarityInput', btn.dataset.val);
   });
 
   document.addEventListener('click', async (e) => {
     if (!e.target.closest('#elementDropdown')) {
-      $('#elementDropdownMenu').classList.add('hidden');
-      $('#elementDropdown').classList.remove('open');
+      closeElementDropdown();
     }
     if (!e.target.closest('.combo-wrap')) {
       $$('.combo-menu').forEach((m) => m.classList.add('hidden'));
@@ -4785,7 +4928,10 @@ function initEvents() {
           body: JSON.stringify({ characterId: id })
         });
         state.userData.favorites = res.favorites;
+        const hadFocus = document.activeElement === favBtn;
         renderAll();
+        // The button was re-rendered: give the focus back to keyboard users
+        if (hadFocus) $(`.view.active [data-fav="${CSS.escape(id)}"]`)?.focus();
         if (state.modalCharId === id) {
           const ch = state.characters.find((c) => c.id === id);
           if (ch) renderModalHeader(ch);
@@ -4924,6 +5070,8 @@ function initEvents() {
       $$('.combo-menu, .piece-picker-menu').forEach((m) => m.classList.add('hidden'));
       return;
     }
+    // Without this the browser would use the same key press to close the confirmation just opened
+    e.preventDefault();
     closeModal();
   });
 
@@ -4998,66 +5146,184 @@ function initEvents() {
     }
   });
 
-  $('#customGuideForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const game = fd.get('game');
-    const name = String(fd.get('name') || '').trim();
-    const element = String(fd.get('element') || '').trim();
-    const rarity = Number(fd.get('rarity') || 5);
-    const role = String(fd.get('role') || '').trim() || `${element} · Custom`;
-    const metaTier = String(fd.get('metaTier') || 'T1').trim();
+  $('#actionConfirmAcceptBtn').addEventListener('click', () => $('#actionConfirmDialog').close('accept'));
+  $('#actionConfirmCancelBtn').addEventListener('click', () => $('#actionConfirmDialog').close());
+  // Escape closes the dialog only, without reaching the page-level shortcut
+  $('#actionConfirmDialog').addEventListener('keydown', (e) => e.stopPropagation());
 
-    const weapons = String(fd.get('weapons') || '')
-      .split('\n').map((s) => s.trim()).filter(Boolean)
-      .map((w, i) => ({ name: w, tier: i === 0 ? 'BiS' : i === 1 ? 'Great' : 'F2P', note: '' }));
-
-    const sets = String(fd.get('sets') || '')
-      .split('\n').map((s) => s.trim()).filter(Boolean)
-      .map((s, i) => ({ name: s, tier: i === 0 ? 'BiS' : 'Great', note: '' }));
-
-    const secSet = String(fd.get('secondarySet') || '').trim();
-    const teamMembers = String(fd.get('teamMembers') || '')
-      .split(',').map((s) => s.trim()).filter(Boolean);
-
-    const gm = GAME_META[game];
-    const mainStats = {};
-    for (const sl of gm.slots) mainStats[sl.key] = ['ATK%', 'CRIT Rate', 'CRIT DMG'];
-
-    const guide = {
-      game,
-      name,
-      element,
-      rarity,
-      role,
-      metaTier,
-      build: {
-        weapons: weapons.length ? weapons : [{ name: 'Signature', tier: 'BiS', note: '' }],
-        sets: sets.length ? sets : [{ name: 'BiS Set (4pc)', tier: 'BiS', note: '' }],
-        secondarySets: secSet ? [{ name: secSet, tier: 'BiS', note: '' }] : [],
-        mainStats,
-        substats: ['CRIT Rate', 'CRIT DMG', 'ATK%'],
-        skillPriority: ['Ultimate', 'Skill', 'Basic'],
-        statTargets: [
-          { key: 'atk', label: 'ATK', unit: '', min: 2200, ideal: 2800, weight: 1.2 },
-          { key: 'critRate', label: 'CRIT Rate', unit: '%', min: 65, ideal: 80, weight: 1.5 },
-          { key: 'critDmg', label: 'CRIT DMG', unit: '%', min: 140, ideal: 185, weight: 1.5 }
-        ]
-      },
-      teams: teamMembers.length
-        ? [{ name: `${name} Team`, type: 'Custom', members: teamMembers, note: 'Custom team composition.' }]
-        : []
-    };
-
-    try {
-      await api('/api/guides', { method: 'POST', body: JSON.stringify({ guide }) });
-      e.target.reset();
-      await bootstrap();
-      showToast(`Saved ${name}'s guide to catalog!`);
-    } catch (err) {
-      showToast(`Error: ${err.message}`);
-    }
+  renderCustomGuideStatFields($('#customGameInput').value);
+  $('#customGuideForm').addEventListener('submit', saveCustomGuide);
+  $('#customGuideName').addEventListener('input', updateCustomGuideHint);
+  $('#cancelGuideEditBtn').addEventListener('click', resetCustomGuideForm);
+  $('#customGuideHint').addEventListener('click', (e) => {
+    const loadBtn = e.target.closest('[data-load-guide]');
+    if (loadBtn) loadGuideIntoForm(loadBtn.dataset.loadGuide);
   });
+  $('#customGuideList').addEventListener('click', (e) => {
+    const editBtn = e.target.closest('[data-edit-guide]');
+    const deleteBtn = e.target.closest('[data-delete-guide]');
+    if (editBtn) loadGuideIntoForm(editBtn.dataset.editGuide);
+    else if (deleteBtn) deleteCustomGuide(deleteBtn.dataset.deleteGuide);
+  });
+}
+
+// =========================================================================
+// CUSTOM GUIDE STUDIO
+// =========================================================================
+function selectSegValue(segId, inputId, value) {
+  $(`#${inputId}`).value = value;
+  $$(`#${segId} .seg-btn`).forEach((btn) => btn.classList.toggle('active', btn.dataset.val === value));
+}
+
+function renderCustomGuideList() {
+  $('#customGuideList').innerHTML = Object.entries(state.userData.customGuides)
+    .map(([id, guide]) => `
+      <div class="custom-guide-list-row">
+        <span class="u-row-sm">
+          <span class="badge badge-${esc(guide.game)}">${esc(GAME_META[guide.game].shortName)}</span>
+          <strong>${esc(guide.name)}</strong>
+        </span>
+        <span class="u-row-sm">
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-guide="${esc(id)}" aria-label="Edit ${esc(guide.name)}'s guide">Edit</button>
+          <button type="button" class="btn btn-danger btn-sm" data-delete-guide="${esc(id)}" aria-label="Delete ${esc(guide.name)}'s guide">Delete</button>
+        </span>
+      </div>
+    `)
+    .join('');
+}
+
+function renderCustomGuideStatFields(game, values = { mainStats: {}, statTargets: {} }) {
+  const gm = GAME_META[game];
+  $('#customGuideMainStats').innerHTML = gm.slots.map((slot) => {
+    const examples = PIECE_SCHEMA[game].slots.find((s) => s.key === slot.key).mains.slice(0, 2).join(', ');
+    return `
+      <div class="form-group">
+        <label for="customGuideMain-${slot.key}">${esc(slot.label)} main stats (comma-separated)</label>
+        <input type="text" id="customGuideMain-${slot.key}" data-guide-main="${slot.key}" value="${esc(values.mainStats[slot.key] || '')}" placeholder="e.g. ${esc(examples)}" />
+      </div>
+    `;
+  }).join('');
+  $('#customGuideTargets').innerHTML = gm.statFields.map((field) => {
+    const target = values.statTargets[field.key] || {};
+    const label = `${field.label}${field.unit ? ` (${field.unit})` : ''}`;
+    return `
+      <div class="form-group" role="group" aria-label="${esc(label)}" data-guide-target="${field.key}">
+        <span class="form-label">${esc(label)}</span>
+        <div class="custom-guide-target-inputs">
+          <input type="text" inputmode="decimal" data-target-min aria-label="Minimum ${esc(label)}" value="${esc(target.min || '')}" placeholder="Min" />
+          <input type="text" inputmode="decimal" data-target-ideal aria-label="Ideal ${esc(label)}" value="${esc(target.ideal || '')}" placeholder="Ideal" />
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function readCustomGuideForm() {
+  const values = Object.fromEntries(
+    Array.from(new FormData($('#customGuideForm')), ([key, value]) => [key, String(value).trim()])
+  );
+  values.mainStats = Object.fromEntries(
+    $$('[data-guide-main]').map((input) => [input.dataset.guideMain, input.value.trim()])
+  );
+  values.statTargets = Object.fromEntries(
+    $$('[data-guide-target]').map((row) => [
+      row.dataset.guideTarget,
+      {
+        min: row.querySelector('[data-target-min]').value.trim(),
+        ideal: row.querySelector('[data-target-ideal]').value.trim()
+      }
+    ])
+  );
+  return values;
+}
+
+function setEditedGuide(guideId) {
+  state.editedGuideId = guideId;
+  $('#cancelGuideEditBtn').classList.toggle('hidden', !guideId);
+  $('#saveGuideBtn').textContent = guideId ? 'Save Changes' : 'Save Guide to Catalog';
+  // The id is bound to its game: changing it would move the guide to another roster
+  $$('#customGameSeg .seg-btn').forEach((btn) => {
+    btn.disabled = Boolean(guideId);
+  });
+  updateCustomGuideHint();
+}
+
+function loadGuideIntoForm(characterId) {
+  const guide = state.characters.find((c) => c.id === characterId);
+  if (!guide) return;
+  const values = guideToFormValues(guide);
+  const form = $('#customGuideForm');
+  for (const [key, value] of Object.entries(values)) {
+    if (typeof value === 'string') form.elements[key].value = value;
+  }
+  selectSegValue('customGameSeg', 'customGameInput', values.game);
+  selectSegValue('customRaritySeg', 'customRarityInput', values.rarity);
+  renderCustomGuideStatFields(values.game, values);
+  setEditedGuide(characterId);
+  form.scrollIntoView({ block: 'start' });
+  $('#customGuideName').focus({ preventScroll: true });
+}
+
+function resetCustomGuideForm() {
+  const game = $('#customGameInput').value;
+  $('#customGuideForm').reset();
+  selectSegValue('customGameSeg', 'customGameInput', game);
+  selectSegValue('customRaritySeg', 'customRarityInput', '5');
+  renderCustomGuideStatFields(game);
+  setEditedGuide(null);
+}
+
+function updateCustomGuideHint() {
+  const hint = $('#customGuideHint');
+  const existing = state.editedGuideId
+    ? null
+    : findCharacterByName(state.characters, $('#customGameInput').value, $('#customGuideName').value);
+  hint.classList.toggle('hidden', !existing);
+  hint.innerHTML = existing
+    ? `<strong>${esc(existing.name)}</strong> is already in the catalog: blank fields will keep the current guide.
+       <button type="button" class="btn btn-secondary btn-sm" data-load-guide="${esc(existing.id)}">Load Current Guide</button>`
+    : '';
+}
+
+async function saveCustomGuide(e) {
+  e.preventDefault();
+  try {
+    let values = readCustomGuideForm();
+    let existing = state.characters.find((c) => c.id === state.editedGuideId) || null;
+    if (!existing) {
+      existing = findCharacterByName(state.characters, values.game, values.name);
+      if (existing) {
+        values = fillBlankFormValues(values, guideToFormValues(existing));
+        values.name = existing.name;
+        values.rarity = String(existing.rarity);
+      }
+    }
+    const guide = buildGuideFromForm(values, existing);
+    await api('/api/guides', { method: 'POST', body: JSON.stringify({ guide }) });
+    resetCustomGuideForm();
+    await bootstrap();
+    showToast(`Saved ${guide.name}'s guide to catalog!`);
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
+}
+
+async function deleteCustomGuide(guideId) {
+  const { name } = state.userData.customGuides[guideId];
+  const isAccepted = await confirmAction({
+    title: `Delete ${name}'s custom guide?`,
+    message: 'If the character has a standard guide, that one will be used again. Your saved build is not affected.',
+    acceptLabel: 'Delete Guide'
+  });
+  if (!isAccepted) return;
+  try {
+    await api(`/api/guides/${encodeURIComponent(guideId)}`, { method: 'DELETE' });
+    if (state.editedGuideId === guideId) resetCustomGuideForm();
+    await bootstrap();
+    showToast(`Deleted ${name}'s custom guide.`);
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
 }
 
 // =========================================================================

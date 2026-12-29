@@ -369,7 +369,8 @@ export async function getFullCatalog(existingUserData = null) {
 
   for (const [id, custom] of Object.entries(userData.customGuides || {})) {
     const base = byId.get(id) || {};
-    byId.set(id, { ...base, ...custom, id, isCustom: true, isCurated: true, hasGuide: true });
+    const teams = [...(custom.teams || []), ...(base.teams || [])];
+    byId.set(id, { ...base, ...custom, id, teams, isCustom: true, isCurated: true, hasGuide: true });
   }
 
   const characters = Array.from(byId.values());

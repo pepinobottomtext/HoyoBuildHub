@@ -90,7 +90,7 @@ function parseWinNumber(token, isPct, low, high) {
   return val % 1 !== 0 ? Math.round(val * 100) / 100 : Math.round(val);
 }
 
-function extractStatsJs(text, game) {
+export function extractStatsJs(text, game) {
   const rules = WIN_STAT_PATTERNS[game] || WIN_STAT_PATTERNS.hsr;
   const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const stats = {};
@@ -129,7 +129,7 @@ function extractStatsJs(text, game) {
     stats,
     level,
     detectedCount: Object.keys(stats).length,
-    rawText: lines.slice(0, 40).join('\n')
+    rawLines: lines.slice(0, 40)
   };
 }
 

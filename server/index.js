@@ -32,12 +32,15 @@ import {
   normalizeUserData
 } from './user_data_schema.js';
 import { evaluateBuild } from '../shared/scoring.js';
+import { findCharacterByName } from '../shared/guide_form.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const SHARED_DIR = path.join(__dirname, '..', 'shared');
 const PORT = Number(process.env.PORT || 3456);
 let appQuitCallback = null;
+
+const CATALOG_ID_PREFIX = { hsr: 'hsr', zzz: 'zzz', genshin: 'gi' };
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -86,6 +89,14 @@ async function readBody(req, maxBytes = 2 * 1024 * 1024) {
   }
   if (!isPlainObject(body)) throw new HttpError(400, 'JSON body must be an object');
   return body;
+}
+
+function decodePathId(pathname, prefix) {
+  try {
+    return decodeURIComponent(pathname.slice(prefix.length));
+  } catch {
+    throw new HttpError(400, 'Invalid id');
+  }
 }
 
 async function serveStatic(res, rootDir, relPath) {
@@ -200,12 +211,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/api/builds/') && req.method === 'DELETE') {
-      let characterId;
-      try {
-        characterId = decodeURIComponent(pathname.slice('/api/builds/'.length));
-      } catch {
-        throw new HttpError(400, 'Invalid characterId');
-      }
+      const characterId = decodePathId(pathname, '/api/builds/');
       await updateUserData((userData) => {
         delete userData.builds[characterId];
       });
@@ -219,9 +225,12 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'A name and a supported game are required' });
       }
       const slug = guide.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const id = guide.id || `${guide.game}-${slug}`;
+      const { characters } = await getFullCatalog();
+      // Reuse the id of a character already in the catalog: a different one would duplicate it
+      const existing = findCharacterByName(characters, guide.game, guide.name);
+      const id = guide.id || existing?.id || (slug && `${CATALOG_ID_PREFIX[guide.game]}-${slug}`);
       if (!isValidCharacterId(id)) {
-        return sendJson(res, 400, { error: 'Invalid guide id' });
+        return sendJson(res, 400, { error: 'The character name must contain Latin letters or digits' });
       }
       const userData = await updateUserData((current) => {
         current.customGuides[id] = {
@@ -232,6 +241,19 @@ const server = http.createServer(async (req, res) => {
         };
       });
       return sendJson(res, 200, { ok: true, id, guide: userData.customGuides[id] });
+    }
+
+    if (pathname.startsWith('/api/guides/') && req.method === 'DELETE') {
+      const id = decodePathId(pathname, '/api/guides/');
+      await updateUserData((userData) => {
+        delete userData.customGuides[id];
+      });
+      const { characters } = await getFullCatalog();
+      const isStillInCatalog = characters.some((character) => character.id === id);
+      const { favorites } = await updateUserData((userData) => {
+        if (!isStillInCatalog) userData.favorites = userData.favorites.filter((favoriteId) => favoriteId !== id);
+      });
+      return sendJson(res, 200, { ok: true, favorites, isStillInCatalog });
     }
 
     if (pathname === '/api/enka' && req.method === 'POST') {

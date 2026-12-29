@@ -10,6 +10,15 @@ All notable changes to **HoYo Build Hub** are documented in this file.
 - **User Data Protection:** Unreadable user data is never silently reset: the original file is kept as `user-data.recovered-<timestamp>.json` and the app shows a notice. Overlapping saves no longer overwrite each other.
 - **Validated Input:** Builds, custom guides, and JSON backups are validated before being stored; an invalid backup is rejected as a whole and leaves the current data unchanged.
 
+### Usability & Accessibility
+- **Delete Confirmation:** Deleting a build now asks for confirmation, and the character header and tab show the updated rank right away.
+- **Unsaved Changes Warning:** Leaving a character with unsaved build or gear edits asks whether to discard them.
+- **Custom Guide Studio:** Guides now have their own main stats, substats, and stat targets for each game. They can be edited and deleted, and saving a guide for a character already in the catalog customizes that character instead of adding a duplicate.
+- **Rank Scale:** Added the missing `B+` step.
+- **Windows OCR:** The recognized text is shown again in *My Build & Ranking*.
+- **Keyboard & Screen Readers:** Character cards, equipment pickers, and the element filter work from the keyboard; form fields have labels.
+- **Contrast & Motion:** Improved the contrast of secondary text and primary buttons, and animations follow the system reduced-motion preference.
+
 ### Security
 - **Local API Protection:** The local server only accepts requests from the app itself, blocking cross-site requests and DNS rebinding.
 - **Image Proxy:** SVG and non-image responses are no longer served from the app origin.

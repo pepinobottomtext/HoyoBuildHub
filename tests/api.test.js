@@ -141,3 +141,38 @@ test('the image proxy serves raster images only', async () => {
     assert.equal(image.headers['x-content-type-options'], 'nosniff');
   }
 });
+
+test('a custom guide reuses the catalog character and can be deleted', async () => {
+  const getCharacters = async () => (await request('GET', '/api/bootstrap')).json.characters;
+  const findFurina = (characters) => characters.filter((character) => character.game === 'genshin' && character.name === 'Furina');
+  const [original] = findFurina(await getCharacters());
+  assert.ok(original.teams.length > 0);
+
+  const customTeam = { name: 'Mine', type: 'Custom', members: ['Furina'], note: '' };
+  const guide = { game: 'genshin', name: 'furina', build: { weapons: [{ name: 'My Sword', tier: 'BiS' }] }, teams: [customTeam] };
+  const saved = await request('POST', '/api/guides', { body: { guide } });
+  assert.equal(saved.json.id, original.id);
+  const customized = (await getCharacters()).filter((character) => character.id === original.id);
+  assert.equal(customized.length, 1);
+  assert.equal(customized[0].build.weapons[0].name, 'My Sword');
+  assert.equal(customized[0].teams[0].name, 'Mine');
+  assert.ok(customized[0].teams.some((team) => team.name === original.teams[0].name));
+
+  await request('POST', '/api/favorites/toggle', { body: { characterId: original.id } });
+  const deleted = await request('DELETE', `/api/guides/${original.id}`);
+  assert.equal(deleted.json.isStillInCatalog, true);
+  assert.ok(deleted.json.favorites.includes(original.id));
+  assert.deepEqual(findFurina(await getCharacters()), [original]);
+});
+
+test('deleting the guide of a character missing from the catalog removes it from favorites', async () => {
+  const saved = await request('POST', '/api/guides', { body: { guide: { game: 'genshin', name: 'Brand New', build: {} } } });
+  assert.equal(saved.json.id, 'gi-brand-new');
+  await request('POST', '/api/favorites/toggle', { body: { characterId: 'gi-brand-new' } });
+  assert.ok((await exportUserData()).favorites.includes('gi-brand-new'));
+  const deleted = await request('DELETE', '/api/guides/gi-brand-new');
+  assert.equal(deleted.json.isStillInCatalog, false);
+  assert.ok(!deleted.json.favorites.includes('gi-brand-new'));
+  assert.equal((await request('DELETE', '/api/guides/%E0%A4%A')).status, 400);
+  assert.equal((await request('POST', '/api/guides', { body: { guide: { game: 'hsr', name: '黄泉', build: {} } } })).status, 400);
+});
